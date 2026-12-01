@@ -9,8 +9,8 @@ from collections import Counter
 
 import pymupdf
 
-from ingestion.models import Section
-from ingestion.parser import BODY_SIZE, FOOTER_TOP, HEADING_STYLES, normalize, parse_pdf
+from backend.ingestion.models import Section
+from backend.ingestion.parsing.parser import BODY_SIZE, FOOTER_TOP, HEADING_STYLES, normalize, parse_pdf
 
 
 def font_census(doc: pymupdf.Document, top: int = 20) -> None:

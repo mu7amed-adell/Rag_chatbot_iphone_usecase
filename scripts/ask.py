@@ -7,7 +7,7 @@ import sys
 import time
 import warnings
 
-from app.graph import ask, get_graph
+from backend.graph.builder import ask, get_graph
 
 
 def main() -> None:

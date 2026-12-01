@@ -9,10 +9,10 @@ import warnings
 from collections import Counter
 from pathlib import Path
 
-from ingestion.chunker import chunk_document
-from ingestion.config import get_ingestion_settings
-from ingestion.metadata import build_records
-from ingestion.parser import parse_pdf
+from backend.ingestion.chunking.chunker import chunk_document
+from backend.ingestion.config import get_ingestion_settings
+from backend.ingestion.chunking.metadata import build_records
+from backend.ingestion.parsing.parser import parse_pdf
 
 
 def report(pdf: str, show: str | None) -> None:

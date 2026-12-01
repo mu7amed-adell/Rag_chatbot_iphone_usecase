@@ -9,9 +9,9 @@ import warnings
 
 from langchain_core.documents import Document
 
-from app.config import get_settings
-from app.reranker import get_reranker
-from app.retriever import get_retriever
+from backend.retrieval.config import get_retrieval_settings
+from backend.retrieval.reranker import get_reranker
+from backend.retrieval.retriever import get_retriever
 
 
 def _line(rank: int, doc: Document, score_key: str) -> str:
@@ -29,7 +29,7 @@ def main() -> None:
     ap.add_argument("--rerank", action="store_true", help="re-rank the candidates and show the top N")
     args = ap.parse_args()
 
-    settings = get_settings()
+    settings = get_retrieval_settings()
     retriever = get_retriever(settings)
     if args.k:
         retriever.k = args.k

@@ -16,7 +16,7 @@ venv/
 
 # Not needed at runtime: the index is already populated in Qdrant Cloud.
 data/
-ingestion/
+backend/ingestion/
 requirements-ingest.txt
 requirements-dev.txt
 tests/

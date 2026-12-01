@@ -10,9 +10,9 @@ from collections import defaultdict
 
 import tiktoken
 
-from ingestion.config import get_ingestion_settings
-from ingestion.parser import parse_pdf
-from ingestion.tokenizer import get_tokenizer
+from backend.ingestion.config import get_ingestion_settings
+from backend.ingestion.parsing.parser import parse_pdf
+from backend.ingestion.chunking.tokenizer import get_tokenizer
 
 
 def report(pdf: str) -> None:
