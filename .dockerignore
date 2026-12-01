@@ -1,0 +1,27 @@
+# Secrets: env vars are injected at runtime with --env-file, never baked in.
+.env
+.env.*
+
+# Version control and local tooling
+.git
+.gitignore
+.pre-commit-config.yaml
+.venv/
+venv/
+**/__pycache__/
+.pytest_cache/
+.cache/
+.vscode/
+.idea/
+
+# Not needed at runtime: the index is already populated in Qdrant Cloud.
+data/
+ingestion/
+requirements-ingest.txt
+tests/
+docs/
+scripts/
+
+# Documentation (chainlit.md is the UI welcome screen, so keep it)
+*.md
+!chainlit.md

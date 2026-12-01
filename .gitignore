@@ -1,0 +1,35 @@
+# --- Secrets -------------------------------------------------------------
+# Real environment files must never be committed; only the template is.
+.env
+.env.*
+!.env.example
+
+# --- Source document -----------------------------------------------------
+# The PDF is ingested once into Qdrant; it is not needed at runtime and is
+# third-party copyrighted material, so it stays out of the repository.
+data/*
+!data/.gitkeep
+
+# --- Python --------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Model caches --------------------------------------------------------
+.cache/
+
+# --- Chainlit runtime artifacts -----------------------------------------
+.files/
+**/.chainlit/*
+!frontend/.chainlit/config.toml
+
+# --- IDE / OS ------------------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
