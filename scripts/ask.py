@@ -26,7 +26,8 @@ def main() -> None:
         state = ask(q, thread_id=chat if args.conversation else None, graph=graph)
         secs = time.perf_counter() - start
         scores = ", ".join(f"{d.metadata['rerank_score']:.2f}" for d in state.get("documents", []))
-        print(f"\nQ: {q}\n   [{'answered' if state['found'] else 'refused'} in {secs:.1f}s; rerank scores: {scores}]")
+        outcome = "answered" if state["found"] else "no answer"
+        print(f"\nQ: {q}\n   [{state['query_type']}: {outcome} in {secs:.1f}s; rerank scores: {scores or '-'}]")
         if state["standalone_question"] != q:
             print(f"   rewritten as: {state['standalone_question']}")
         print(state["messages"][-1].content)

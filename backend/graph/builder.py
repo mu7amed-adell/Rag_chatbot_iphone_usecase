@@ -1,4 +1,4 @@
-"""LangGraph RAG pipeline: contextualize → retrieve → rerank → generate or refuse."""
+"""LangGraph RAG pipeline: classify → (direct reply | [contextualize →] retrieve → rerank → generate or not found)."""
 
 from __future__ import annotations
 
@@ -14,8 +14,15 @@ from langgraph.graph.state import CompiledStateGraph
 from backend.graph.components.citations import Footnotes, format_sources, verified_sources
 from backend.graph.components.llm import get_llm
 from backend.graph.components.memory import get_checkpointer, new_thread_id, recent_history, thread_config
-from backend.graph.components.prompts import ANSWER_PROMPT, CONTEXTUALIZE_PROMPT, NOT_FOUND_REPLY, format_context
-from backend.graph.components.state import Evidence, GroundedAnswer, RAGState
+from backend.graph.components.prompts import (
+    ANSWER_PROMPT,
+    CLASSIFY_PROMPT,
+    CONTEXTUALIZE_PROMPT,
+    REPLY_PROMPT,
+    REPLY_SITUATIONS,
+    format_context,
+)
+from backend.graph.components.state import Evidence, GroundedAnswer, QueryAnalysis, RAGState
 from backend.graph.config import GraphSettings, get_graph_settings
 from backend.retrieval.reranker import FastEmbedReranker, get_reranker
 from backend.retrieval.retriever import DenseRetriever, get_retriever
@@ -30,14 +37,43 @@ def build_graph(
         GroundedAnswer.model_json_schema(), method="json_schema", strict=True
     )
     rewriter = CONTEXTUALIZE_PROMPT | llm
+    classifier = CLASSIFY_PROMPT | llm.with_structured_output(QueryAnalysis)
+    replier = REPLY_PROMPT | llm
+
+    def _history(state: RAGState) -> list:
+        return recent_history(state["messages"][:-1], settings.history_messages)
+
+    def _stream_reply(state: RAGState, situation: str) -> str:
+        """Generate a reply that answers nothing (greeting, out of scope, not found), streamed like answers."""
+        write, text = get_stream_writer(), ""
+        inputs = {"situation_name": situation, "situation": REPLY_SITUATIONS[situation],
+                  "history": _history(state), "question": state.get("standalone_question") or state["question"]}
+        for chunk in replier.stream(inputs):
+            if chunk.content:
+                write({"answer_delta": chunk.content})
+                text += chunk.content
+        return text.strip()
+
+    def classify_query(state: RAGState) -> RAGState:
+        question = state["messages"][-1].content
+        history = _history(state)
+        query_type = classifier.invoke({"history": history, "question": question}).resolved_type(history)
+        return {"question": question, "query_type": query_type, "standalone_question": question}
+
+    def route_query(state: RAGState) -> Literal["direct_reply", "contextualize", "retrieve"]:
+        query_type = state["query_type"]
+        if query_type in ("greeting", "out_of_scope"):
+            return "direct_reply"
+        return "contextualize" if query_type == "dependent" else "retrieve"
+
+    def direct_reply(state: RAGState) -> RAGState:
+        reply = _stream_reply(state, state["query_type"])
+        # Memory keeps state between turns: clear the previous turn's search results.
+        return {"found": False, "answer": reply, "documents": [], "sources": [], "messages": [AIMessage(reply)]}
 
     def contextualize(state: RAGState) -> RAGState:
-        question = state["messages"][-1].content
-        history = recent_history(state["messages"][:-1], settings.history_messages)
-        if not history:  # first turn: nothing to resolve, no LLM call
-            return {"question": question, "standalone_question": question}
-        rewritten = rewriter.invoke({"history": history, "question": question}).content.strip()
-        return {"question": question, "standalone_question": rewritten or question}
+        rewritten = rewriter.invoke({"history": _history(state), "question": state["question"]}).content.strip()
+        return {"standalone_question": rewritten or state["question"]}
 
     def retrieve(state: RAGState) -> RAGState:
         return {"documents": retriever.invoke(state["standalone_question"])}
@@ -83,16 +119,21 @@ def build_graph(
         return {"found": True, "answer": answer, "sources": notes.sources, "messages": [AIMessage(reply)]}
 
     def not_found(state: RAGState) -> RAGState:
-        return {"found": False, "answer": NOT_FOUND_REPLY, "sources": [], "messages": [AIMessage(NOT_FOUND_REPLY)]}
+        reply = _stream_reply(state, "not_found")
+        return {"found": False, "answer": reply, "sources": [], "messages": [AIMessage(reply)]}
 
     graph = StateGraph(RAGState)
+    graph.add_node("classify_query", classify_query)
+    graph.add_node("direct_reply", direct_reply)
     graph.add_node("contextualize", contextualize)
     graph.add_node("retrieve", retrieve)
     graph.add_node("rerank", rerank)
     graph.add_node("generate", generate)
     graph.add_node("not_found", not_found)
 
-    graph.add_edge(START, "contextualize")
+    graph.add_edge(START, "classify_query")
+    graph.add_conditional_edges("classify_query", route_query)
+    graph.add_edge("direct_reply", END)
     graph.add_edge("contextualize", "retrieve")
     graph.add_edge("retrieve", "rerank")
     graph.add_conditional_edges("rerank", route)

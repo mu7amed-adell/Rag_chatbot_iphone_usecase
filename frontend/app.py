@@ -49,22 +49,30 @@ async def on_message(message: cl.Message) -> None:
         {"messages": [HumanMessage(message.content)]}, config, stream_mode=["updates", "custom", "values"]
     )
 
-    # Phase 1: show search progress while the question is rewritten, searched and re-ranked.
-    async with cl.Step(name="iPhone User Guide search", type="retrieval") as step:
-        step.input = message.content
-        async for mode, chunk in events:
-            if mode != "updates":
-                continue
-            if "contextualize" in chunk:
-                step.input = chunk["contextualize"]["standalone_question"]
-            if "rerank" in chunk:
-                step.output = "\n".join(
-                    f"{d.metadata['rerank_score']:.2f}  p. {d.metadata['page_start']}  {d.metadata['section_path']}"
-                    for d in chunk["rerank"]["documents"]
-                )
-                break
+    # Phase 1: wait for the query type; greetings and out-of-scope messages get a fixed reply, no search.
+    query_type = None
+    async for mode, chunk in events:
+        if mode == "updates" and "classify_query" in chunk:
+            query_type = chunk["classify_query"]["query_type"]
+            break
 
-    # Phase 2: stream the answer (only emitted once its evidence is verified), then attach the sources.
+    # Phase 2: for questions, show search progress while the question is rewritten, searched and re-ranked.
+    if query_type in ("dependent", "independent"):
+        async with cl.Step(name="iPhone User Guide search", type="retrieval") as step:
+            step.input = message.content
+            async for mode, chunk in events:
+                if mode != "updates":
+                    continue
+                if "contextualize" in chunk:
+                    step.input = chunk["contextualize"]["standalone_question"]
+                if "rerank" in chunk:
+                    step.output = "\n".join(
+                        f"{d.metadata['rerank_score']:.2f}  p. {d.metadata['page_start']}  {d.metadata['section_path']}"
+                        for d in chunk["rerank"]["documents"]
+                    )
+                    break
+
+    # Phase 3: stream the answer (only emitted once its evidence is verified), then attach the sources.
     reply = cl.Message(content="")
     state: RAGState = {}
     async for mode, chunk in events:

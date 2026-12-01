@@ -2,12 +2,38 @@
 
 from __future__ import annotations
 
-from typing import Annotated, TypedDict
+import re
+from typing import Annotated, Literal, TypedDict
 
 from langchain_core.documents import Document
 from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, Field
+
+QueryType = Literal["greeting", "out_of_scope", "dependent", "independent"]
+
+
+class QueryAnalysis(BaseModel):
+    """Structured output of the query classifier. refers_to is generated first, like evidence before an answer."""
+
+    refers_to: str = Field(
+        default="nothing",
+        description="Words copied exactly from the earlier conversation that the latest message refers to "
+        "(e.g. the feature an 'it' stands for). Use 'nothing' if the message names its own subject "
+        "or there is no earlier conversation.",
+    )
+    query_type: QueryType = Field(description="Exactly one of: greeting, out_of_scope, dependent, independent.")
+
+    def resolved_type(self, history: list[AnyMessage]) -> QueryType:
+        """Questions are dependent if the model says so or its refers_to really appears in the history."""
+        if self.query_type not in ("dependent", "independent"):
+            return self.query_type
+        if not history:
+            return "independent"  # nothing earlier to depend on
+        ref = re.sub(r"^(the|a|an) ", "", self.refers_to.strip().strip(".").lower())
+        quoted = ref not in ("", "nothing", "none") and ref in " ".join(str(m.content).lower() for m in history)
+        return "dependent" if self.query_type == "dependent" or quoted else "independent"
+
 
 class Evidence(BaseModel):
     source: int = Field(description="Number of the excerpt the quote is copied from.")
@@ -32,6 +58,7 @@ class Source(TypedDict):
 class RAGState(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], add_messages]  # conversation, grows each turn
     question: str
+    query_type: QueryType
     standalone_question: str
     documents: list[Document]
     answer: str

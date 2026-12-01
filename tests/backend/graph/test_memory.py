@@ -1,14 +1,10 @@
 """Conversation memory: history trimming and per-session isolation, run offline with stub components."""
 
-from types import SimpleNamespace
-
-from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage
-from langchain_core.runnables import RunnableLambda
 
-from backend.graph.builder import ask, build_graph
-from backend.graph.components.memory import get_checkpointer, new_thread_id, recent_history, thread_config
-from backend.graph.components.prompts import NOT_FOUND_REPLY
+from backend.graph.builder import ask
+from backend.graph.components.memory import new_thread_id, recent_history, thread_config
+from tests.backend.graph.fakes import make_graph
 
 # --- recent_history ---------------------------------------------------------------
 
@@ -35,30 +31,18 @@ def test_thread_ids_are_unique_and_configs_carry_them():
 
 # --- graph with memory --------------------------------------------------------------
 
-
-class _RewriteOnlyLLM(FakeListChatModel):
-    """Answers rewrite requests from a fixed list; the answer step is never reached in these tests."""
-
-    def with_structured_output(self, schema, **kwargs):
-        return RunnableLambda(lambda _: (_ for _ in ()).throw(AssertionError("answer step must not run")))
-
-
-def _graph(rewrites: list[str]):
-    # Nothing is retrieved, so every turn ends at not_found without calling the answer model.
-    retriever = SimpleNamespace(invoke=lambda q: [])
-    reranker = SimpleNamespace(compress_documents=lambda docs, q: [])
-    settings = SimpleNamespace(rerank_min_score=0.3, history_messages=6)
-    return build_graph(settings, retriever, reranker, _RewriteOnlyLLM(responses=rewrites), checkpointer=get_checkpointer())
+FOLLOW_UP = {"How do I turn it off?": "dependent"}  # everything else is classified independent
 
 
 def test_first_turn_is_not_rewritten():
-    state = ask("How do I turn on VoiceOver?", thread_id="t1", graph=_graph(rewrites=[]))
+    graph, _ = make_graph(query_types=FOLLOW_UP)
+    state = ask("How do I turn on VoiceOver?", thread_id="t1", graph=graph)
     assert state["standalone_question"] == "How do I turn on VoiceOver?"
-    assert state["messages"][-1].content == NOT_FOUND_REPLY
+    assert state["messages"][-1].content == "[not_found reply]"
 
 
 def test_follow_up_is_rewritten_using_the_same_session():
-    graph = _graph(rewrites=["How do I turn off VoiceOver?"])
+    graph, _ = make_graph(query_types=FOLLOW_UP, rewrites=["How do I turn off VoiceOver?"])
     ask("How do I turn on VoiceOver?", thread_id="a", graph=graph)
     state = ask("How do I turn it off?", thread_id="a", graph=graph)
     assert state["standalone_question"] == "How do I turn off VoiceOver?"
@@ -66,7 +50,7 @@ def test_follow_up_is_rewritten_using_the_same_session():
 
 
 def test_sessions_do_not_share_history():
-    graph = _graph(rewrites=["How do I turn off VoiceOver?"])
+    graph, _ = make_graph(query_types=FOLLOW_UP, rewrites=["How do I turn off VoiceOver?"])
     ask("How do I turn on VoiceOver?", thread_id="a", graph=graph)
     fresh = ask("How do I turn it off?", thread_id="b", graph=graph)
     assert fresh["standalone_question"] == "How do I turn it off?"  # no history, no rewrite
