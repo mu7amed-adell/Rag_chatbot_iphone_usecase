@@ -4,3 +4,11 @@
 # PDF parsing: exposes per-span font, size and position, needed to recover
 # the heading hierarchy from typography.
 pymupdf==2.2
+
+# Exact token counts with the bge-m3 tokenizer (Hugging Face `tokenizers`),
+# downloaded into the project cache with `huggingface_hub`.
+tokenizers==0.23.3
+huggingface_hub==1.33.0
+
+# Only used by the tokenizer report, to show how far off OpenAI's tokenizer is.
+tiktoken==0.14.0
