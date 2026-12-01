@@ -22,13 +22,15 @@ class IngestionSettings(BaseSettings):
     tokenizer_name: str = "BAAI/bge-m3"
     rerank_model: str = "BAAI/bge-reranker-base"
     hf_cache_dir: Path = Path(".cache/huggingface")
+    pdf_path: Path = Path("data/iphone_user_guide.pdf")
+    embed_batch_size: int = Field(default=64, ge=1, le=512)
 
     # 400 leaves ~110 of the re-ranker's 512 tokens for the query.
     max_chunk_tokens: int = Field(default=400, ge=50, le=8192)
     min_chunk_tokens: int = Field(default=50, ge=0)
     overlap_tokens: int = Field(default=60, ge=0)
 
-    @field_validator("hf_cache_dir")
+    @field_validator("hf_cache_dir", "pdf_path")
     @classmethod
     def _anchor_to_project(cls, v: Path) -> Path:
         return v if v.is_absolute() else PROJECT_ROOT / v
