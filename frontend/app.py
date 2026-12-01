@@ -21,6 +21,14 @@ chainlit_config.features.spontaneous_file_upload.enabled = False  # the bot answ
 GRAPH = get_graph()
 
 
+@cl.on_app_startup
+def _print_browser_url() -> None:
+    # Chainlit logs the bind address (0.0.0.0 in Docker), which browsers cannot open.
+    if chainlit_config.run.host == "0.0.0.0":
+        print(f"Open http://localhost:{chainlit_config.run.port} in your browser "
+              "(0.0.0.0 below is the address the server listens on).", flush=True)
+
+
 def _passage(text: str, section_path: str) -> str:
     """Chunk text without its leading breadcrumb, which the footnote label already shows."""
     head, _, body = text.partition("\n\n")
