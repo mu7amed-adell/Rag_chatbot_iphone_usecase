@@ -1,0 +1,21 @@
+# Runtime dependencies (installed in the Docker image).
+# Pinned to exact, tested versions so every build is reproducible.
+# Ingestion-only dependencies live in requirements-ingest.txt.
+
+# Orchestration
+langgraph==1.2.24
+langchain-core==1.8.5
+langchain-openai==1.8.5      # OpenAI-compatible client, pointed at OpenRouter
+
+# Vector store
+langchain-qdrant==1.2.0
+qdrant-client==1.15.1
+
+# Local cross-encoder re-ranker (ONNX Runtime, no PyTorch)
+fastembed==0.9.1
+
+# UI
+chainlit==2.12.0
+
+# Configuration
+pydantic-settings==2.16.3

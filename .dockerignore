@@ -18,6 +18,7 @@ venv/
 data/
 ingestion/
 requirements-ingest.txt
+requirements-dev.txt
 tests/
 docs/
 scripts/
