@@ -23,9 +23,14 @@ REPLY_PROMPT = ChatPromptTemplate.from_messages(
             "system",
             "You are the assistant for the iPhone User Guide (iOS 7.1).\n"
             "Situation: {situation_name}. {situation}\n"
-            "Rules: reply in one or two short sentences, in the user's language. Never answer the "
-            "question and never state facts about the iPhone or any other topic: you only respond to "
-            "the conversation.",
+            "Rules:\n"
+            "- Language: reply in English. Switch only if the user's latest message is clearly written "
+            "in another language, and then use exactly that language. Never pick a language based on "
+            "the topic.\n"
+            "- Reply in one or two short sentences.\n"
+            "- Never answer the question, not even partly: no steps, instructions, settings, page "
+            "numbers or facts about the iPhone or any other topic. You only respond to the conversation; "
+            "answers come only from the guide search.",
         ),
         MessagesPlaceholder("history"),
         ("human", "{question}"),
