@@ -7,10 +7,10 @@ from ingestion.config import IngestionSettings
 
 
 def test_defaults_without_any_env(monkeypatch):
-    for key in ("TOKENIZER_NAME", "RERANK_MODEL", "HF_CACHE_DIR", "OPENROUTER_API_KEY"):
+    for key in ("EMBEDDING_MODEL", "RERANK_MODEL", "HF_CACHE_DIR", "QDRANT_API_KEY"):
         monkeypatch.delenv(key, raising=False)
     s = IngestionSettings(_env_file=None)
-    assert s.tokenizer_name == "BAAI/bge-m3"
+    assert s.embedding_model == "BAAI/bge-base-en-v1.5"
     assert s.hf_cache_dir == PROJECT_ROOT / ".cache" / "huggingface"
 
 

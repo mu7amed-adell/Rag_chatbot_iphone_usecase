@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from ingestion.config import get_ingestion_settings
 from ingestion.models import Block, Chunk, Section, SplitLevel
-from ingestion.tokenizer import EMBEDDING_MAX_TOKENS, count_tokens, get_tokenizer
+from ingestion.tokenizer import count_tokens, get_tokenizer
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z“\"(])")
 
@@ -33,12 +33,18 @@ def _pages(s: Section) -> list[int]:
 
 
 class Chunker:
-    def __init__(self, max_tokens: int, min_tokens: int, overlap_tokens: int) -> None:
+    """Sizes are re-ranker tokens (the budget); every chunk must also fit the embedding model."""
+
+    def __init__(
+        self, max_tokens: int, min_tokens: int, overlap_tokens: int,
+        budget_tokenizer: str, embed_tokenizer: str, embed_max_tokens: int,
+    ) -> None:
         self.max, self.min, self.overlap = max_tokens, min_tokens, overlap_tokens
+        self.budget_tok, self.embed_tok, self.embed_max = budget_tokenizer, embed_tokenizer, embed_max_tokens
 
     def chunk(self, root: Section) -> list[Chunk]:
         chunks = [c for chapter in root.children for c in self._section(chapter)]
-        too_big = [c for c in chunks if c.token_count > EMBEDDING_MAX_TOKENS]
+        too_big = [c for c in chunks if count_tokens(c.text, self.embed_tok) > self.embed_max]
         if too_big:
             raise ValueError(f"{len(too_big)} chunks exceed the embedding limit")
         return chunks
@@ -50,14 +56,16 @@ class Chunker:
         return f"{' > '.join(path)}\n\n{body}"
 
     def _tokens(self, path: tuple[str, ...], body: str) -> int:
-        return count_tokens(self._text(path, body))
+        return count_tokens(self._text(path, body), self.budget_tok)
 
-    def _fits(self, path: tuple[str, ...], body: str) -> bool:
-        return self._tokens(path, body) <= self.max
+    def _fits(self, path: tuple[str, ...], body: str, limit: int | None = None) -> bool:
+        text = self._text(path, body)
+        return (count_tokens(text, self.budget_tok) <= (limit or self.max)
+                and count_tokens(text, self.embed_tok) <= self.embed_max)
 
     def _make(self, path, body, pages, level: SplitLevel, origin) -> Chunk:
         text = self._text(path, body)
-        return Chunk(text, path, min(pages), max(pages), level, count_tokens(text), origin)
+        return Chunk(text, path, min(pages), max(pages), level, count_tokens(text, self.budget_tok), origin)
 
     # --- hierarchy -----------------------------------------------------------------
 
@@ -125,7 +133,7 @@ class Chunker:
 
     def _window(self, path, text: str, page: int) -> list[Chunk]:
         """Last resort: fixed token windows with overlap."""
-        enc = get_tokenizer().encode(text, add_special_tokens=False)
+        enc = get_tokenizer(self.budget_tok).encode(text, add_special_tokens=False)
         budget = self.max - self._tokens(path, "") - 2
         step = max(1, budget - self.overlap)
         chunks = []
@@ -149,11 +157,11 @@ class Chunker:
         def greedy(limit: int) -> list[list[_Atom]]:
             groups = [[atoms[0]]]
             for atom in atoms[1:]:
-                if self._tokens(path, body(groups[-1] + [atom])) <= limit:
+                if self._fits(path, body(groups[-1] + [atom]), limit):
                     groups[-1].append(atom)
                     continue
                 carry = groups[-1][-1]
-                if overlap and count_tokens(carry.body) <= self.overlap and self._fits(path, body([carry, atom])):
+                if overlap and count_tokens(carry.body, self.budget_tok) <= self.overlap and self._fits(path, body([carry, atom])):
                     groups.append([carry, atom])
                 else:
                     groups.append([atom])
@@ -190,4 +198,7 @@ class Chunker:
 
 def chunk_document(root: Section) -> list[Chunk]:
     s = get_ingestion_settings()
-    return Chunker(s.max_chunk_tokens, s.min_chunk_tokens, s.overlap_tokens).chunk(root)
+    return Chunker(
+        s.max_chunk_tokens, s.min_chunk_tokens, s.overlap_tokens,
+        budget_tokenizer=s.rerank_model, embed_tokenizer=s.embedding_model, embed_max_tokens=s.embedding_max_tokens,
+    ).chunk(root)

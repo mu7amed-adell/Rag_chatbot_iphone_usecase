@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from langchain_openai import OpenAIEmbeddings
+from langchain_core.embeddings import Embeddings
 from langchain_qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient, models
 
@@ -37,7 +37,7 @@ def ensure_collection(client: QdrantClient, name: str, dim: int, recreate: bool)
 
 
 def sync_records(
-    client: QdrantClient, name: str, embeddings: OpenAIEmbeddings, records: list[ChunkRecord], batch_size: int
+    client: QdrantClient, name: str, embeddings: Embeddings, records: list[ChunkRecord], batch_size: int
 ) -> None:
     """Upsert all records, then delete points of the same source that no longer exist."""
     store = QdrantVectorStore(client=client, collection_name=name, embedding=embeddings)

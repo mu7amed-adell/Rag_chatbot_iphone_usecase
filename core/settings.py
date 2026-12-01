@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TypeVar
 
-from pydantic import HttpUrl, SecretStr, ValidationError
+from pydantic import Field, HttpUrl, SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -21,20 +21,28 @@ ENV_CONFIG = SettingsConfigDict(
 
 
 class ModelSettings(BaseSettings):
-    """Which models are used. No secrets, so offline steps can load it without API keys."""
+    """Local models (run with FastEmbed). No secrets, so offline steps load it without API keys."""
 
     model_config = ENV_CONFIG
 
     # Must match between ingestion and retrieval: vectors are only comparable within one embedding space.
-    embedding_model: str = "baai/bge-m3"
+    embedding_model: str = "BAAI/bge-base-en-v1.5"
+    # Input limit of the embedding model; longer text would be silently truncated.
+    embedding_max_tokens: int = Field(default=512, ge=1)
+    # bge v1.5 retrieves better when short queries carry this instruction (documents do not).
+    query_prefix: str = "Represent this sentence for searching relevant passages:"
     rerank_model: str = "BAAI/bge-reranker-base"
+    # Downloaded model weights; the Docker image pre-downloads them to the same place.
+    model_cache_dir: Path = Path(".cache/fastembed")
+
+    @field_validator("model_cache_dir")
+    @classmethod
+    def _anchor_to_project(cls, v: Path) -> Path:
+        return v if v.is_absolute() else PROJECT_ROOT / v
 
 
-class ServiceSettings(ModelSettings):
-    """Connections to OpenRouter and Qdrant; API keys are required."""
-
-    openrouter_api_key: SecretStr
-    openrouter_base_url: HttpUrl = HttpUrl("https://openrouter.ai/api/v1")
+class VectorStoreSettings(ModelSettings):
+    """Connection to Qdrant Cloud; the API key is required."""
 
     qdrant_url: HttpUrl
     qdrant_api_key: SecretStr
@@ -57,5 +65,5 @@ def load_settings(cls: type[S]) -> S:
 
 
 @lru_cache(maxsize=1)
-def get_service_settings() -> ServiceSettings:
-    return load_settings(ServiceSettings)
+def get_vector_store_settings() -> VectorStoreSettings:
+    return load_settings(VectorStoreSettings)

@@ -7,7 +7,7 @@ import logging
 import warnings
 
 from core.embeddings import get_embeddings
-from core.settings import get_service_settings
+from core.settings import get_vector_store_settings
 from core.vectorstore import get_qdrant_client
 from ingestion.chunker import chunk_document
 from ingestion.config import get_ingestion_settings
@@ -27,7 +27,7 @@ def main() -> None:
         logging.getLogger(noisy).setLevel(logging.WARNING)
     warnings.filterwarnings("ignore")
 
-    settings, ing = get_service_settings(), get_ingestion_settings()
+    settings, ing = get_vector_store_settings(), get_ingestion_settings()
 
     root = parse_pdf(ing.pdf_path)
     sections = [s for s in root.walk() if s.level]

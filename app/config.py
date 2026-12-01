@@ -1,18 +1,17 @@
-"""Chatbot settings: re-ranking, chat model and retrieval sizes, on top of the shared service settings."""
+"""Chatbot settings: chat model on OpenRouter and retrieval sizes, on top of the shared settings."""
 
 from __future__ import annotations
 
 from functools import lru_cache
-from pathlib import Path
 
-from pydantic import Field, model_validator
+from pydantic import Field, HttpUrl, SecretStr, model_validator
 
-from core.settings import ServiceSettings, load_settings
+from core.settings import VectorStoreSettings, load_settings
 
 
-class AppSettings(ServiceSettings):
-    # Relative to the working directory; the Docker image pre-downloads the model to the same place.
-    rerank_cache_dir: Path = Path(".cache/fastembed")
+class AppSettings(VectorStoreSettings):
+    openrouter_api_key: SecretStr
+    openrouter_base_url: HttpUrl = HttpUrl("https://openrouter.ai/api/v1")
     chat_model: str = "openai/gpt-4o-mini"
     chat_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
 

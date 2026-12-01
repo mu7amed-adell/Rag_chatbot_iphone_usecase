@@ -20,7 +20,7 @@ def env(monkeypatch):
 
 def test_loads_with_required_vars_and_defaults(env):
     s = Settings(_env_file=None)
-    assert s.embedding_model == "baai/bge-m3"
+    assert s.embedding_model == "BAAI/bge-base-en-v1.5"
     assert s.retrieval_k == 12 and s.rerank_top_n == 5
 
 

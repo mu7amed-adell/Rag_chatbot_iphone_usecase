@@ -5,8 +5,8 @@
 # the heading hierarchy from typography.
 pymupdf==2.2
 
-# Exact token counts with the bge-m3 tokenizer (Hugging Face `tokenizers`),
-# downloaded into the project cache with `huggingface_hub`.
+# Exact token counts with the embedding and re-ranker models' own tokenizers
+# (Hugging Face `tokenizers`), downloaded into the project cache with `huggingface_hub`.
 tokenizers==0.23.3
 huggingface_hub==1.33.0
 

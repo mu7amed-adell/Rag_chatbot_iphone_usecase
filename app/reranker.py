@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from pathlib import Path
 
 from fastembed.rerank.cross_encoder import TextCrossEncoder
 from langchain_core.callbacks import Callbacks
@@ -41,5 +40,5 @@ class FastEmbedReranker(BaseDocumentCompressor):
 
 def get_reranker(settings: AppSettings) -> FastEmbedReranker:
     """Load the model once (from the cache dir; downloaded on first use)."""
-    encoder = TextCrossEncoder(model_name=settings.rerank_model, cache_dir=str(Path(settings.rerank_cache_dir)))
+    encoder = TextCrossEncoder(model_name=settings.rerank_model, cache_dir=str(settings.model_cache_dir))
     return FastEmbedReranker(encoder=encoder, top_n=settings.rerank_top_n)

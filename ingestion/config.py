@@ -11,7 +11,6 @@ from core.settings import PROJECT_ROOT, ModelSettings, load_settings
 
 
 class IngestionSettings(ModelSettings):
-    tokenizer_name: str = "BAAI/bge-m3"
     hf_cache_dir: Path = Path(".cache/huggingface")
     pdf_path: Path = Path("data/iphone_user_guide.pdf")
     embed_batch_size: int = Field(default=64, ge=1, le=512)
