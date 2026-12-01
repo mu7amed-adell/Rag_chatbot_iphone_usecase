@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import chainlit as cl
+from chainlit.config import config as chainlit_config
 from langchain_core.messages import HumanMessage
 
-from backend.core.logs import quiet_http_logs
-from backend.graph.builder import get_graph
-from backend.graph.components.citations import source_label
-from backend.graph.components.memory import new_thread_id, thread_config
-from backend.graph.components.state import RAGState
+from backend.graph.builder import get_graph, new_thread_id, thread_config
+from backend.graph.citations import source_label
+from backend.graph.state import RAGState
+from backend.shared import quiet_http_logs
 
 quiet_http_logs()
+
+# UI options set in code, so Chainlit's generated .chainlit/ folder does not need to be kept in the repo.
+chainlit_config.ui.name = "iPhone Guide Assistant"
+chainlit_config.features.spontaneous_file_upload.enabled = False  # the bot answers from the guide, not from files
 
 # Loaded once at startup (both local models, Qdrant, OpenRouter), not on the first question.
 GRAPH = get_graph()

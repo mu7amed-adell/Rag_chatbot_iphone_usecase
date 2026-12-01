@@ -18,10 +18,8 @@ venv/
 data/
 backend/ingestion/
 requirements-ingest.txt
-requirements-dev.txt
-tests/
+dev/
 docs/
-scripts/
 
 # Documentation (chainlit.md is the UI welcome screen, so keep it)
 *.md

@@ -25,8 +25,7 @@ venv/
 
 # --- Chainlit runtime artifacts -----------------------------------------
 .files/
-**/.chainlit/*
-!frontend/.chainlit/config.toml
+.chainlit/
 
 # --- IDE / OS ------------------------------------------------------------
 .vscode/

@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from frontend.config import get_frontend_settings
+from backend.settings import get_app_settings
 
 FRONTEND_DIR = Path(__file__).resolve().parent
 
@@ -16,7 +16,7 @@ def main() -> None:
     os.environ["CHAINLIT_APP_ROOT"] = str(FRONTEND_DIR)
     from chainlit.cli import cli  # imported after the app root is set
 
-    settings = get_frontend_settings()
+    settings = get_app_settings()  # also fails fast on a bad .env, before the UI starts
     sys.argv = ["chainlit", "run", str(FRONTEND_DIR / "app.py"), "--headless",
                 "--host", settings.ui_host, "--port", str(settings.ui_port)]
     cli()

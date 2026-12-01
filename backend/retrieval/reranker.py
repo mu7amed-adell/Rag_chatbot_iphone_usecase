@@ -10,8 +10,7 @@ from langchain_core.callbacks import Callbacks
 from langchain_core.documents import BaseDocumentCompressor, Document
 from pydantic import ConfigDict
 
-from backend.retrieval.config import RetrievalSettings
-from backend.core.settings import use_hf_token
+from backend.settings import AppSettings, use_hf_token
 
 
 def _sigmoid(x: float) -> float:
@@ -39,7 +38,7 @@ class FastEmbedReranker(BaseDocumentCompressor):
         return ranked[: self.top_n]
 
 
-def get_reranker(settings: RetrievalSettings) -> FastEmbedReranker:
+def get_reranker(settings: AppSettings) -> FastEmbedReranker:
     """Load the model once (from the cache dir; downloaded on first use)."""
     use_hf_token(settings)
     encoder = TextCrossEncoder(model_name=settings.rerank_model, cache_dir=str(settings.model_cache_dir))

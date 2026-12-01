@@ -2,19 +2,22 @@
 
 from __future__ import annotations
 
+import os
+import uuid
 from functools import lru_cache
 from typing import Literal
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
+from langchain_core.runnables import RunnableConfig
+from langchain_openai import ChatOpenAI
+from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
-from backend.graph.components.citations import Footnotes, format_sources, verified_sources
-from backend.graph.components.llm import get_llm
-from backend.graph.components.memory import get_checkpointer, new_thread_id, recent_history, thread_config
-from backend.graph.components.prompts import (
+from backend.graph.citations import Footnotes, format_sources, verified_sources
+from backend.graph.prompts import (
     ANSWER_PROMPT,
     CLASSIFY_PROMPT,
     CONTEXTUALIZE_PROMPT,
@@ -22,15 +25,72 @@ from backend.graph.components.prompts import (
     REPLY_SITUATIONS,
     format_context,
 )
-from backend.graph.components.tracing import enable_tracing
-from backend.graph.components.state import Evidence, GroundedAnswer, QueryAnalysis, RAGState
-from backend.graph.config import GraphSettings, get_graph_settings
+from backend.graph.state import Evidence, GroundedAnswer, QueryAnalysis, RAGState
 from backend.retrieval.reranker import FastEmbedReranker, get_reranker
 from backend.retrieval.retriever import DenseRetriever, get_retriever
+from backend.settings import AppSettings, get_app_settings
+
+SOURCES_MARKER = "\n\nSources:"
+
+
+# --- conversation memory -------------------------------------------------------------
+
+
+def get_checkpointer() -> InMemorySaver:
+    """In-process memory: one container, sessions last while it runs (no database needed)."""
+    return InMemorySaver()
+
+
+def new_thread_id() -> str:
+    return uuid.uuid4().hex
+
+
+def thread_config(thread_id: str) -> RunnableConfig:
+    # The metadata thread_id lets LangSmith group a conversation's turns into one thread.
+    return {"configurable": {"thread_id": thread_id}, "metadata": {"thread_id": thread_id}, "run_name": "rag_turn"}
+
+
+def recent_history(messages: list[AnyMessage], limit: int) -> list[AnyMessage]:
+    """Last `limit` messages, with the sources block removed from answers: noise for rewriting."""
+    trimmed = []
+    for m in messages[-limit:] if limit else []:
+        if isinstance(m, AIMessage) and SOURCES_MARKER in m.content:
+            m = AIMessage(m.content.split(SOURCES_MARKER)[0])
+        trimmed.append(m)
+    return trimmed
+
+
+# --- chat model and tracing ------------------------------------------------------------
+
+
+def get_llm(settings: AppSettings) -> ChatOpenAI:
+    """Chat model on OpenRouter (OpenAI-compatible API)."""
+    return ChatOpenAI(
+        model=settings.chat_model,
+        base_url=str(settings.openrouter_base_url),
+        api_key=settings.openrouter_api_key.get_secret_value(),
+        temperature=settings.chat_temperature,
+        timeout=60,
+        max_retries=2,
+    )
+
+
+def enable_tracing(settings: AppSettings) -> bool:
+    """Expose the LangSmith settings to LangChain, which reads them only from the environment."""
+    if not settings.langsmith_tracing:
+        return False
+    os.environ["LANGSMITH_TRACING"] = "true"
+    os.environ["LANGSMITH_API_KEY"] = settings.langsmith_api_key.get_secret_value()
+    os.environ["LANGSMITH_PROJECT"] = settings.langsmith_project
+    os.environ["LANGSMITH_ENDPOINT"] = str(settings.langsmith_endpoint).rstrip("/")
+    return True
+
+
+# --- the graph ---------------------------------------------------------------------------
 
 
 def build_graph(
-    settings: GraphSettings, retriever: DenseRetriever, reranker: FastEmbedReranker, llm: BaseChatModel, checkpointer=None
+    settings: AppSettings, retriever: DenseRetriever, reranker: FastEmbedReranker, llm: BaseChatModel, checkpointer=None
 ) -> CompiledStateGraph:
     # A JSON-schema dict (not the Pydantic class) makes the output stream as growing partial dicts. Strict mode
     # keeps the schema's field order; without it the model wrote `found` before looking at the evidence.
@@ -146,7 +206,7 @@ def build_graph(
 @lru_cache(maxsize=1)
 def get_graph() -> CompiledStateGraph:
     """Build once: loads both local models, connects to Qdrant and OpenRouter, keeps per-session memory."""
-    settings = get_graph_settings()
+    settings = get_app_settings()
     enable_tracing(settings)
     return build_graph(
         settings, get_retriever(settings), get_reranker(settings), get_llm(settings), checkpointer=get_checkpointer()
