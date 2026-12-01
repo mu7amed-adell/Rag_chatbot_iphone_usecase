@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from langchain_openai import OpenAIEmbeddings
 
-from app.config import Settings
+from core.settings import ServiceSettings
 
 
-def get_embeddings(settings: Settings, batch_size: int = 64) -> OpenAIEmbeddings:
+def get_embeddings(settings: ServiceSettings, batch_size: int = 64) -> OpenAIEmbeddings:
     return OpenAIEmbeddings(
         model=settings.embedding_model,
         base_url=str(settings.openrouter_base_url),

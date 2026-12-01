@@ -7,7 +7,7 @@ import pytest
 from ingestion.models import Block
 from ingestion.parser import Heading, _join, build_tree, normalize, parse_pdf
 
-PDF = Path(__file__).resolve().parents[1] / "data" / "iphone_user_guide.pdf"
+PDF = Path(__file__).resolve().parents[2] / "data" / "iphone_user_guide.pdf"
 
 
 def para(text: str, page: int = 1) -> Block:

@@ -6,10 +6,9 @@ import argparse
 import logging
 import warnings
 
-from qdrant_client import QdrantClient
-
-from app.config import get_settings
-from app.embeddings import get_embeddings
+from core.embeddings import get_embeddings
+from core.settings import get_service_settings
+from core.vectorstore import get_qdrant_client
 from ingestion.chunker import chunk_document
 from ingestion.config import get_ingestion_settings
 from ingestion.embedder import ensure_collection, sync_records
@@ -28,7 +27,7 @@ def main() -> None:
         logging.getLogger(noisy).setLevel(logging.WARNING)
     warnings.filterwarnings("ignore")
 
-    settings, ing = get_settings(), get_ingestion_settings()
+    settings, ing = get_service_settings(), get_ingestion_settings()
 
     root = parse_pdf(ing.pdf_path)
     sections = [s for s in root.walk() if s.level]
@@ -40,9 +39,7 @@ def main() -> None:
 
     embeddings = get_embeddings(settings, batch_size=ing.embed_batch_size)
     dim = len(embeddings.embed_query("dimension probe"))
-    client = QdrantClient(
-        url=str(settings.qdrant_url), api_key=settings.qdrant_api_key.get_secret_value(), timeout=60
-    )
+    client = get_qdrant_client(settings)
     ensure_collection(client, settings.qdrant_collection, dim, args.recreate)
     sync_records(client, settings.qdrant_collection, embeddings, records, ing.embed_batch_size)
     log.info("collection %s now holds %d points", settings.qdrant_collection,

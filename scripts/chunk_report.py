@@ -1,4 +1,4 @@
-"""Chunk statistics, or the chunks and metadata produced from one section."""
+"""Chunk statistics, or chunks + metadata of one section: python -m scripts.chunk_report <pdf> [--show TITLE]."""
 
 from __future__ import annotations
 

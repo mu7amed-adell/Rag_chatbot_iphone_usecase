@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.config import Settings
+from app.config import AppSettings as Settings
 
 REQUIRED = {
     "OPENROUTER_API_KEY": "sk-or-v1-test",

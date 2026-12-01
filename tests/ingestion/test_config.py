@@ -2,7 +2,8 @@
 
 from pathlib import Path
 
-from ingestion.config import PROJECT_ROOT, IngestionSettings
+from core.settings import PROJECT_ROOT
+from ingestion.config import IngestionSettings
 
 
 def test_defaults_without_any_env(monkeypatch):

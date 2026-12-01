@@ -1,4 +1,4 @@
-"""CLI to inspect the parsed tree: outline, --census, --section, --validate."""
+"""Inspect the parsed tree: python -m scripts.inspect_tree <pdf> [--census | --validate | --section TITLE]."""
 
 from __future__ import annotations
 

@@ -11,7 +11,7 @@ from langchain_core.callbacks import Callbacks
 from langchain_core.documents import BaseDocumentCompressor, Document
 from pydantic import ConfigDict
 
-from app.config import Settings
+from app.config import AppSettings
 
 
 def _sigmoid(x: float) -> float:
@@ -39,7 +39,7 @@ class FastEmbedReranker(BaseDocumentCompressor):
         return ranked[: self.top_n]
 
 
-def get_reranker(settings: Settings) -> FastEmbedReranker:
+def get_reranker(settings: AppSettings) -> FastEmbedReranker:
     """Load the model once (from the cache dir; downloaded on first use)."""
     encoder = TextCrossEncoder(model_name=settings.rerank_model, cache_dir=str(Path(settings.rerank_cache_dir)))
     return FastEmbedReranker(encoder=encoder, top_n=settings.rerank_top_n)

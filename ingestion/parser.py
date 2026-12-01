@@ -11,7 +11,7 @@ import pymupdf
 
 from ingestion.models import Block, BlockKind, Section
 
-# From the font census (python -m ingestion.reports.tree --census).
+# From the font census (python -m scripts.inspect_tree --census).
 HEADING_STYLES: dict[tuple[float, str], int] = {
     (20.0, "MyriadSet-Semibold"): 1,
     (14.0, "MyriadSet-Medium"): 2,

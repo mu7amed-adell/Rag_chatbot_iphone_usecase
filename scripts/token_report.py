@@ -1,4 +1,4 @@
-"""Tokenizer evidence: shared vocabulary, tiktoken gap, section sizes."""
+"""Tokenizer evidence (shared vocabulary, tiktoken gap, section sizes): python -m scripts.token_report <pdf>."""
 
 from __future__ import annotations
 

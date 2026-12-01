@@ -1,4 +1,4 @@
-"""Ingestion settings from .env; separate from app settings so no API keys are required."""
+"""Ingestion settings; extends the model settings only, so offline steps need no API keys."""
 
 from __future__ import annotations
 
@@ -6,21 +6,12 @@ from functools import lru_cache
 from pathlib import Path
 
 from pydantic import Field, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+from core.settings import PROJECT_ROOT, ModelSettings, load_settings
 
 
-class IngestionSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=PROJECT_ROOT / ".env",
-        env_file_encoding="utf-8",
-        case_sensitive=False,
-        extra="ignore",
-    )
-
+class IngestionSettings(ModelSettings):
     tokenizer_name: str = "BAAI/bge-m3"
-    rerank_model: str = "BAAI/bge-reranker-base"
     hf_cache_dir: Path = Path(".cache/huggingface")
     pdf_path: Path = Path("data/iphone_user_guide.pdf")
     embed_batch_size: int = Field(default=64, ge=1, le=512)
@@ -46,4 +37,4 @@ class IngestionSettings(BaseSettings):
 
 @lru_cache(maxsize=1)
 def get_ingestion_settings() -> IngestionSettings:
-    return IngestionSettings()
+    return load_settings(IngestionSettings)

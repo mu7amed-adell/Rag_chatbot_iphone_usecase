@@ -6,10 +6,10 @@ from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
 from langchain_qdrant import QdrantVectorStore
-from qdrant_client import QdrantClient
 
-from app.config import Settings
-from app.embeddings import get_embeddings
+from app.config import AppSettings
+from core.embeddings import get_embeddings
+from core.vectorstore import get_qdrant_client
 
 
 class DenseRetriever(BaseRetriever):
@@ -26,11 +26,11 @@ class DenseRetriever(BaseRetriever):
         return docs
 
 
-def get_vector_store(settings: Settings) -> QdrantVectorStore:
+def get_vector_store(settings: AppSettings) -> QdrantVectorStore:
     """Connect to the collection; fails at startup if it is missing or its dimension differs."""
-    client = QdrantClient(url=str(settings.qdrant_url), api_key=settings.qdrant_api_key.get_secret_value(), timeout=30)
+    client = get_qdrant_client(settings, timeout=30)
     return QdrantVectorStore(client=client, collection_name=settings.qdrant_collection, embedding=get_embeddings(settings))
 
 
-def get_retriever(settings: Settings) -> DenseRetriever:
+def get_retriever(settings: AppSettings) -> DenseRetriever:
     return DenseRetriever(store=get_vector_store(settings), k=settings.retrieval_k)
