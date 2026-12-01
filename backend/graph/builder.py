@@ -153,7 +153,8 @@ def build_graph(
         partial: dict = {}
         notes: Footnotes | None = None
         checked, received, shown = False, "", ""
-        for partial in answerer.stream({"context": format_context(docs), "question": state["standalone_question"]}):
+        inputs = {"context": format_context(docs), "history": _history(state), "question": state["standalone_question"]}
+        for partial in answerer.stream(inputs):
             if "answer" not in partial:
                 continue
             if not checked:

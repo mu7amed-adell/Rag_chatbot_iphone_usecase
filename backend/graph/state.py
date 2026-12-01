@@ -44,8 +44,15 @@ class GroundedAnswer(BaseModel):
     """Structured LLM output. Fields are generated in order: evidence first, then the answer built on it."""
 
     evidence: list[Evidence] = Field(description="Exact quotes from the excerpts that answer the question.")
+    # Written before the answer, so a gap between the question and the quotes is noticed before saying "yes".
+    not_stated: str = Field(
+        description="What the question asks that the quotes do not state word for word (a different feature, "
+        "a missing detail), or an empty string if the quotes state all of it."
+    )
     found: bool = Field(description="True only if the quotes answer the question.")
-    answer: str = Field(description="The answer, using only what the quotes say. Empty if found is false.")
+    answer: str = Field(
+        description="A helpful reply in your own words, stating only facts the quotes support. Empty if found is false."
+    )
 
 
 class Source(TypedDict):

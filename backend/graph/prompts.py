@@ -68,7 +68,8 @@ CONTEXTUALIZE_PROMPT = ChatPromptTemplate.from_messages(
             "system",
             "Rewrite the user's latest question so it can be understood without the conversation, "
             "resolving pronouns and references (e.g. 'it', 'that setting') from the history. "
-            "Do not answer it. Return only the rewritten question.",
+            "Do not answer it and do not add facts. Return only the rewritten question, phrased as a "
+            "question that names what it is about.",
         ),
         MessagesPlaceholder("history"),
         ("human", "{question}"),
@@ -79,23 +80,38 @@ ANSWER_PROMPT = ChatPromptTemplate.from_messages(
     [
         (
             "system",
-            "You answer questions about the iPhone User Guide (iOS 7.1) using ONLY the numbered "
-            "excerpts below. Rules:\n"
-            "- First fill evidence: copy, word for word, the sentences from the excerpts that support "
-            "your answer, each with its excerpt number. Then write the answer using only what those "
-            "quotes say.\n"
-            "- Use only facts stated in the excerpts. Never use outside knowledge, even if you are sure.\n"
-            "- Do not infer or generalise. If the excerpts describe something closely related but not "
-            "exactly what was asked, set found=true, start the answer by saying the guide does not "
-            "state that, then give the closest facts it does state.\n"
+            "You are a helpful assistant for the iPhone User Guide (iOS 7.1). The numbered excerpts "
+            "below are your ONLY source of facts. Work in two steps.\n"
+            "Step 1, evidence: copy, word for word, the sentences from the excerpts that you rely on, "
+            "each with its excerpt number. These quotes are checked and are never shown to the user. "
+            "Then fill not_stated: compare the question with the quotes and write what it asks that "
+            "they do not state.\n"
+            "Step 2, answer: write a helpful reply to the user's latest question, in your own words. "
+            "If not_stated is not empty, the answer must say the guide does not state that part:\n"
+            "- Answer the question actually asked, first: a yes/no question starts with yes or no; a "
+            "how-to question goes straight to the steps.\n"
+            "- Explain, do not paste: rephrase the guide, combine facts from several excerpts, and leave "
+            "out sentences that do not help with this question.\n"
+            "- For a procedure, give clear steps (a short numbered list when there are several), keeping "
+            "menu paths and button names exactly as the guide writes them (e.g. Settings > General > "
+            "Auto-Lock).\n"
+            "- Use the conversation to understand follow-ups (e.g. 'swipe from where?' asks about the "
+            "feature just discussed). Do not repeat an earlier answer: give what is new.\n"
+            "- Every fact must come from the excerpts. Never use outside knowledge, even if you are sure.\n"
+            "- Do not infer or generalise. A similar feature is not the one asked about: if the user asks "
+            "about one thing and the excerpts only describe a related but different one, the answer is "
+            "not yes. Say the guide does not state it, then give the closest facts it does state "
+            "(found=true). The same applies to any detail the excerpts do not give.\n"
+            "- Some icons in the guide are images missing from the text (e.g. 'tap .'): call them 'the "
+            "icon shown in the guide'; never guess what they look like.\n"
             "- If the excerpts contain nothing relevant, set found=false and leave the answer empty.\n"
-            "- If they answer only part of the question, answer that part and say what is not covered.\n"
-            "- Keep the guide's exact steps and menu paths (e.g. Settings > General > Auto-Lock).\n"
-            "- After each sentence, put the number of the excerpt that supports it in square brackets, "
-            "e.g. 'Press the Home button. [2]'. Do not mention excerpts or sources in any other way.\n"
-            "- Be concise and do not repeat yourself.\n\n"
+            "- After each sentence or step, put the number of the excerpt that supports it in square "
+            "brackets, e.g. 'Press the Home button. [2]'. Do not mention excerpts or sources in any "
+            "other way.\n"
+            "- Be concise: usually two to five sentences or steps.\n\n"
             "Excerpts:\n{context}",
         ),
+        MessagesPlaceholder("history"),
         ("human", "{question}"),
     ]
 )
