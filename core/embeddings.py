@@ -6,7 +6,7 @@ from fastembed import TextEmbedding
 from langchain_core.embeddings import Embeddings
 from pydantic import BaseModel, ConfigDict
 
-from core.settings import ModelSettings
+from core.settings import ModelSettings, use_hf_token
 
 
 class LocalEmbeddings(BaseModel, Embeddings):
@@ -28,5 +28,6 @@ class LocalEmbeddings(BaseModel, Embeddings):
 
 def get_embeddings(settings: ModelSettings, batch_size: int = 64) -> LocalEmbeddings:
     """Load the model once; downloaded into MODEL_CACHE_DIR on first use."""
+    use_hf_token(settings)
     model = TextEmbedding(model_name=settings.embedding_model, cache_dir=str(settings.model_cache_dir))
     return LocalEmbeddings(model=model, query_prefix=settings.query_prefix, batch_size=batch_size)

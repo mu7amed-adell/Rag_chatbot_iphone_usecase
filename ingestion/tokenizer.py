@@ -7,13 +7,16 @@ from functools import lru_cache
 from huggingface_hub import hf_hub_download
 from tokenizers import Tokenizer
 
+from core.settings import use_hf_token
 from ingestion.config import get_ingestion_settings
 
 
 @lru_cache(maxsize=4)
 def get_tokenizer(name: str) -> Tokenizer:
     """Load the tokenizer of Hugging Face repo `name`, cached in HF_CACHE_DIR."""
-    path = hf_hub_download(repo_id=name, filename="tokenizer.json", cache_dir=get_ingestion_settings().hf_cache_dir)
+    settings = get_ingestion_settings()
+    use_hf_token(settings)
+    path = hf_hub_download(repo_id=name, filename="tokenizer.json", cache_dir=settings.hf_cache_dir)
     tok = Tokenizer.from_file(path)
     # Truncation would cap counts and hide exactly the oversized chunks we look for.
     tok.no_truncation()

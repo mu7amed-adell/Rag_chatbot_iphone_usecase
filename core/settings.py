@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -21,7 +22,7 @@ ENV_CONFIG = SettingsConfigDict(
 
 
 class ModelSettings(BaseSettings):
-    """Local models (run with FastEmbed). No secrets, so offline steps load it without API keys."""
+    """Local models (run with FastEmbed). No required secrets, so offline steps load it without API keys."""
 
     model_config = ENV_CONFIG
 
@@ -34,11 +35,20 @@ class ModelSettings(BaseSettings):
     rerank_model: str = "BAAI/bge-reranker-base"
     # Downloaded model weights; the Docker image pre-downloads them to the same place.
     model_cache_dir: Path = Path(".cache/fastembed")
+    # Optional: authenticated Hugging Face downloads get higher rate limits.
+    hf_token: SecretStr | None = None
 
     @field_validator("model_cache_dir")
     @classmethod
     def _anchor_to_project(cls, v: Path) -> Path:
         return v if v.is_absolute() else PROJECT_ROOT / v
+
+
+def use_hf_token(settings: ModelSettings) -> None:
+    """Expose HF_TOKEN to Hugging Face downloads, which read it from the environment."""
+    token = settings.hf_token.get_secret_value() if settings.hf_token else ""
+    if token and "HF_TOKEN" not in os.environ:
+        os.environ["HF_TOKEN"] = token
 
 
 class VectorStoreSettings(ModelSettings):

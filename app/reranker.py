@@ -11,6 +11,7 @@ from langchain_core.documents import BaseDocumentCompressor, Document
 from pydantic import ConfigDict
 
 from app.config import AppSettings
+from core.settings import use_hf_token
 
 
 def _sigmoid(x: float) -> float:
@@ -40,5 +41,6 @@ class FastEmbedReranker(BaseDocumentCompressor):
 
 def get_reranker(settings: AppSettings) -> FastEmbedReranker:
     """Load the model once (from the cache dir; downloaded on first use)."""
+    use_hf_token(settings)
     encoder = TextCrossEncoder(model_name=settings.rerank_model, cache_dir=str(settings.model_cache_dir))
     return FastEmbedReranker(encoder=encoder, top_n=settings.rerank_top_n)
