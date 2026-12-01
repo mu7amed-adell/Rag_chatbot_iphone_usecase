@@ -17,5 +17,8 @@ fastembed==0.9.1
 # UI
 chainlit==2.12.0
 
+# Tracing (LangSmith; enabled from .env)
+langsmith==0.16.3
+
 # Configuration
 pydantic-settings==2.16.3

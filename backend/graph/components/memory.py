@@ -21,7 +21,8 @@ def new_thread_id() -> str:
 
 
 def thread_config(thread_id: str) -> RunnableConfig:
-    return {"configurable": {"thread_id": thread_id}}
+    # The metadata thread_id lets LangSmith group a conversation's turns into one thread.
+    return {"configurable": {"thread_id": thread_id}, "metadata": {"thread_id": thread_id}, "run_name": "rag_turn"}
 
 
 def recent_history(messages: list[AnyMessage], limit: int) -> list[AnyMessage]:

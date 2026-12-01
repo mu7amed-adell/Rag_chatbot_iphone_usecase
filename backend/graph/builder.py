@@ -22,6 +22,7 @@ from backend.graph.components.prompts import (
     REPLY_SITUATIONS,
     format_context,
 )
+from backend.graph.components.tracing import enable_tracing
 from backend.graph.components.state import Evidence, GroundedAnswer, QueryAnalysis, RAGState
 from backend.graph.config import GraphSettings, get_graph_settings
 from backend.retrieval.reranker import FastEmbedReranker, get_reranker
@@ -146,6 +147,7 @@ def build_graph(
 def get_graph() -> CompiledStateGraph:
     """Build once: loads both local models, connects to Qdrant and OpenRouter, keeps per-session memory."""
     settings = get_graph_settings()
+    enable_tracing(settings)
     return build_graph(
         settings, get_retriever(settings), get_reranker(settings), get_llm(settings), checkpointer=get_checkpointer()
     )

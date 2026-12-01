@@ -26,7 +26,8 @@ def test_recent_history_with_zero_limit_is_empty():
 def test_thread_ids_are_unique_and_configs_carry_them():
     a, b = new_thread_id(), new_thread_id()
     assert a != b
-    assert thread_config(a) == {"configurable": {"thread_id": a}}
+    assert thread_config(a)["configurable"] == {"thread_id": a}
+    assert thread_config(a)["metadata"] == {"thread_id": a}  # groups the turns into one LangSmith thread
 
 
 # --- graph with memory --------------------------------------------------------------
