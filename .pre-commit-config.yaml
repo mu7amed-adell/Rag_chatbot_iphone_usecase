@@ -1,0 +1,20 @@
+# Pre-commit hooks: run automatically on every `git commit`.
+# Install once per clone:  pip install pre-commit && pre-commit install
+repos:
+  # Secret scanning: blocks commits containing API keys, tokens or credentials.
+  # Second line of defence after .gitignore (which only covers known filenames;
+  # gitleaks also catches a key pasted into any source file).
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: detect-private-key        # PEM / SSH private keys
+      - id: check-added-large-files   # stops the PDF or model weights being committed by accident
+        args: ["--maxkb=1024"]
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-yaml
