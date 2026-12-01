@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, HttpUrl, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,15 +23,17 @@ class Settings(BaseSettings):
 
     qdrant_url: HttpUrl
     qdrant_api_key: SecretStr
-    qdrant_collection: str = "iphone_user_guide"
+    qdrant_collection: str = "iphone_user_guide_use_case"
 
     # Must match the ingestion model: vectors are only comparable within one embedding space.
     embedding_model: str = "baai/bge-m3"
     rerank_model: str = "BAAI/bge-reranker-base"
+    # Relative to the working directory; the Docker image pre-downloads the model to the same place.
+    rerank_cache_dir: Path = Path(".cache/fastembed")
     chat_model: str = "openai/gpt-4o-mini"
     chat_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
 
-    retrieval_k: int = Field(default=20, ge=1, le=100)
+    retrieval_k: int = Field(default=12, ge=1, le=100)
     rerank_top_n: int = Field(default=5, ge=1, le=20)
     rerank_min_score: float = Field(default=0.3, ge=0.0, le=1.0)
 
