@@ -12,6 +12,7 @@ from langgraph.graph.state import CompiledStateGraph
 
 from backend.graph.components.citations import format_sources, sources_from, verified_sources
 from backend.graph.components.llm import get_llm
+from backend.graph.components.memory import get_checkpointer, new_thread_id, recent_history, thread_config
 from backend.graph.components.prompts import ANSWER_PROMPT, CONTEXTUALIZE_PROMPT, NOT_FOUND_REPLY, format_context
 from backend.graph.components.state import GroundedAnswer, RAGState
 from backend.graph.config import GraphSettings, get_graph_settings
@@ -27,7 +28,7 @@ def build_graph(
 
     def contextualize(state: RAGState) -> RAGState:
         question = state["messages"][-1].content
-        history = state["messages"][:-1]
+        history = recent_history(state["messages"][:-1], settings.history_messages)
         if not history:  # first turn: nothing to resolve, no LLM call
             return {"question": question, "standalone_question": question}
         rewritten = rewriter.invoke({"history": history, "question": question}).content.strip()
@@ -75,10 +76,14 @@ def build_graph(
 
 @lru_cache(maxsize=1)
 def get_graph() -> CompiledStateGraph:
-    """Build once: loads both local models and connects to Qdrant and OpenRouter."""
+    """Build once: loads both local models, connects to Qdrant and OpenRouter, keeps per-session memory."""
     settings = get_graph_settings()
-    return build_graph(settings, get_retriever(settings), get_reranker(settings), get_llm(settings))
+    return build_graph(
+        settings, get_retriever(settings), get_reranker(settings), get_llm(settings), checkpointer=get_checkpointer()
+    )
 
 
-def ask(question: str, graph: CompiledStateGraph | None = None) -> RAGState:
-    return (graph or get_graph()).invoke({"messages": [HumanMessage(question)]})
+def ask(question: str, thread_id: str | None = None, graph: CompiledStateGraph | None = None) -> RAGState:
+    """One turn of a conversation; reuse thread_id to continue it, omit it to start a new one."""
+    config = thread_config(thread_id or new_thread_id())
+    return (graph or get_graph()).invoke({"messages": [HumanMessage(question)]}, config)

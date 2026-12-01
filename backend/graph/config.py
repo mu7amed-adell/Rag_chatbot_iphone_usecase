@@ -15,6 +15,8 @@ class GraphSettings(RetrievalSettings):
     openrouter_base_url: HttpUrl = HttpUrl("https://openrouter.ai/api/v1")
     chat_model: str = "openai/gpt-4o-mini"
     chat_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    # Earlier messages shown when rewriting a follow-up question (3 user/assistant exchanges).
+    history_messages: int = Field(default=6, ge=0, le=50)
 
 
 @lru_cache(maxsize=1)
