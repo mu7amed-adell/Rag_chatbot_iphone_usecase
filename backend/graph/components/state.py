@@ -9,7 +9,6 @@ from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, Field
 
-
 class Evidence(BaseModel):
     source: int = Field(description="Number of the excerpt the quote is copied from.")
     quote: str = Field(description="Sentence copied word for word from that excerpt.")
@@ -24,6 +23,7 @@ class GroundedAnswer(BaseModel):
 
 
 class Source(TypedDict):
+    number: int  # footnote number shown in the answer
     section_path: str
     page_start: int
     page_end: int

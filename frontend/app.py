@@ -1,0 +1,78 @@
+"""Chainlit chat UI: streams grounded answers and shows the cited pages and their text."""
+
+from __future__ import annotations
+
+import chainlit as cl
+from langchain_core.messages import HumanMessage
+
+from backend.core.logs import quiet_http_logs
+from backend.graph.builder import get_graph
+from backend.graph.components.citations import source_label
+from backend.graph.components.memory import new_thread_id, thread_config
+from backend.graph.components.state import RAGState
+
+quiet_http_logs()
+
+# Loaded once at startup (both local models, Qdrant, OpenRouter), not on the first question.
+GRAPH = get_graph()
+
+
+def _passage(text: str, section_path: str) -> str:
+    """Chunk text without its leading breadcrumb, which the footnote label already shows."""
+    head, _, body = text.partition("\n\n")
+    return body if head.strip() == section_path else text
+
+
+def _footnotes(state: RAGState) -> list[cl.CustomElement]:
+    """The numbered sources under the answer, each expandable to the full passage it cites."""
+    notes = []
+    for s in state.get("sources", []):
+        key = (s["section_path"], s["page_start"], s["page_end"])
+        text = "\n\n".join(
+            _passage(d.page_content, s["section_path"]) for d in state.get("documents", [])
+            if (d.metadata["section_path"], d.metadata["page_start"], d.metadata["page_end"]) == key
+        )
+        notes.append({"number": s["number"], "label": source_label(s), "text": text})
+    return [cl.CustomElement(name="SourceFootnotes", props={"footnotes": notes}, display="inline")] if notes else []
+
+
+@cl.on_chat_start
+async def start() -> None:
+    # One conversation memory per browser session.
+    cl.user_session.set("thread_id", new_thread_id())
+
+
+@cl.on_message
+async def on_message(message: cl.Message) -> None:
+    config = thread_config(cl.user_session.get("thread_id"))
+    events = GRAPH.astream(
+        {"messages": [HumanMessage(message.content)]}, config, stream_mode=["updates", "custom", "values"]
+    )
+
+    # Phase 1: show search progress while the question is rewritten, searched and re-ranked.
+    async with cl.Step(name="iPhone User Guide search", type="retrieval") as step:
+        step.input = message.content
+        async for mode, chunk in events:
+            if mode != "updates":
+                continue
+            if "contextualize" in chunk:
+                step.input = chunk["contextualize"]["standalone_question"]
+            if "rerank" in chunk:
+                step.output = "\n".join(
+                    f"{d.metadata['rerank_score']:.2f}  p. {d.metadata['page_start']}  {d.metadata['section_path']}"
+                    for d in chunk["rerank"]["documents"]
+                )
+                break
+
+    # Phase 2: stream the answer (only emitted once its evidence is verified), then attach the sources.
+    reply = cl.Message(content="")
+    state: RAGState = {}
+    async for mode, chunk in events:
+        if mode == "custom":
+            await reply.stream_token(chunk["answer_delta"])
+        elif mode == "values":
+            state = chunk
+    # The answer keeps its [n] markers; the footnote element replaces the plain-text source list.
+    reply.content = state["answer"]
+    reply.elements = _footnotes(state)
+    await reply.send()

@@ -39,8 +39,9 @@ ANSWER_PROMPT = ChatPromptTemplate.from_messages(
             "- If the excerpts contain nothing relevant, set found=false and leave the answer empty.\n"
             "- If they answer only part of the question, answer that part and say what is not covered.\n"
             "- Keep the guide's exact steps and menu paths (e.g. Settings > General > Auto-Lock).\n"
-            "- Be concise and do not repeat yourself. Do not mention excerpts, numbers or sources in "
-            "the answer text.\n\n"
+            "- After each sentence, put the number of the excerpt that supports it in square brackets, "
+            "e.g. 'Press the Home button. [2]'. Do not mention excerpts or sources in any other way.\n"
+            "- Be concise and do not repeat yourself.\n\n"
             "Excerpts:\n{context}",
         ),
         ("human", "{question}"),

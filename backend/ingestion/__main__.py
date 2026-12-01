@@ -6,6 +6,7 @@ import argparse
 import logging
 import warnings
 
+from backend.core.logs import quiet_http_logs
 from backend.ingestion.pipeline import run
 
 
@@ -14,8 +15,7 @@ def main() -> None:
     ap.add_argument("--recreate", action="store_true", help="drop and rebuild the collection")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    for noisy in ("httpx", "httpx2", "httpcore", "huggingface_hub"):  # per-request logs include endpoint URLs
-        logging.getLogger(noisy).setLevel(logging.WARNING)
+    quiet_http_logs()
     warnings.filterwarnings("ignore")
     run(recreate=args.recreate)
 
