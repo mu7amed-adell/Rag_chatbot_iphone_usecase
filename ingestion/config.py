@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -23,10 +23,23 @@ class IngestionSettings(BaseSettings):
     rerank_model: str = "BAAI/bge-reranker-base"
     hf_cache_dir: Path = Path(".cache/huggingface")
 
+    # 400 leaves ~110 of the re-ranker's 512 tokens for the query.
+    max_chunk_tokens: int = Field(default=400, ge=50, le=8192)
+    min_chunk_tokens: int = Field(default=50, ge=0)
+    overlap_tokens: int = Field(default=60, ge=0)
+
     @field_validator("hf_cache_dir")
     @classmethod
     def _anchor_to_project(cls, v: Path) -> Path:
         return v if v.is_absolute() else PROJECT_ROOT / v
+
+    @model_validator(mode="after")
+    def _sizes_consistent(self) -> "IngestionSettings":
+        if not self.min_chunk_tokens < self.max_chunk_tokens:
+            raise ValueError("MIN_CHUNK_TOKENS must be smaller than MAX_CHUNK_TOKENS")
+        if self.overlap_tokens >= self.max_chunk_tokens // 2:
+            raise ValueError("OVERLAP_TOKENS must be under half of MAX_CHUNK_TOKENS")
+        return self
 
 
 @lru_cache(maxsize=1)

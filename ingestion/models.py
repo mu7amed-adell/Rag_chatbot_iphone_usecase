@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from typing import Iterator, Literal
 
 BlockKind = Literal["paragraph", "task", "note", "list", "table"]
+# Where the content was cut, from coarsest to finest.
+SplitLevel = Literal["section", "subheading", "block", "item", "sentence", "window"]
 
 
 @dataclass
@@ -48,3 +50,17 @@ class Section:
         yield self
         for child in self.children:
             yield from child.walk()
+
+
+@dataclass
+class Chunk:
+    """One retrieval unit: breadcrumb + body, as embedded and shown to the LLM."""
+
+    text: str
+    section_path: tuple[str, ...]
+    page_start: int
+    page_end: int
+    split_level: SplitLevel
+    token_count: int
+    # Section that was split to produce this chunk; pieces of one split share it.
+    origin_path: tuple[str, ...]
