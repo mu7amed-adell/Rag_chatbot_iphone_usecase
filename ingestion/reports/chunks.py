@@ -1,33 +1,39 @@
-"""Chunk statistics, or the chunks produced from one section."""
+"""Chunk statistics, or the chunks and metadata produced from one section."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import warnings
 from collections import Counter
+from pathlib import Path
 
 from ingestion.chunker import chunk_document
 from ingestion.config import get_ingestion_settings
+from ingestion.metadata import build_records
 from ingestion.parser import parse_pdf
 
 
 def report(pdf: str, show: str | None) -> None:
     settings = get_ingestion_settings()
-    chunks = chunk_document(parse_pdf(pdf))
+    records = build_records(chunk_document(parse_pdf(pdf)), source=Path(pdf).name)
     if show:
-        for c in chunks:
-            if show.lower() in " > ".join(c.origin_path).lower():
-                print(f"--- [{c.split_level}] p{c.page_start}-{c.page_end} {c.token_count} tokens")
-                print(c.text, "\n")
+        for r in records:
+            if show.lower() in r.section_path.lower():
+                print(json.dumps(r.metadata(), indent=2, ensure_ascii=False))
+                print(r.text, "\n")
         return
-    sizes = [c.token_count for c in chunks]
-    print(f"chunks: {len(chunks)}   max {max(sizes)}   median {sorted(sizes)[len(sizes) // 2]} tokens")
+    sizes = [r.token_count for r in records]
+    print(f"chunks: {len(records)}   max {max(sizes)}   median {sorted(sizes)[len(sizes) // 2]} tokens")
     print(f"limits: max {settings.max_chunk_tokens}, min {settings.min_chunk_tokens}, overlap {settings.overlap_tokens}")
-    print("by split level:", dict(Counter(c.split_level for c in chunks)))
+    print("by split level:", dict(Counter(r.split_level for r in records)))
     print(f"over max: {sum(x > settings.max_chunk_tokens for x in sizes)}   "
           f"under min: {sum(x < settings.min_chunk_tokens for x in sizes)}")
-    print(f"multi-page chunks: {sum(c.page_start != c.page_end for c in chunks)}")
+    print(f"multi-page chunks: {sum(r.page_start != r.page_end for r in records)}")
+    split = Counter(r.parent_id for r in records if r.total_parts > 1)
+    print(f"sections split into parts: {len(split)} ({sum(split.values())} chunks)   "
+          f"unique chunk ids: {len({r.chunk_id for r in records})}/{len(records)}")
 
 
 if __name__ == "__main__":
@@ -35,6 +41,6 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="Chunk the guide and print statistics.")
     ap.add_argument("pdf")
-    ap.add_argument("--show", help="print the chunks produced from sections matching this title")
+    ap.add_argument("--show", help="print chunks and metadata whose section path contains this text")
     args = ap.parse_args()
     report(args.pdf, args.show)
