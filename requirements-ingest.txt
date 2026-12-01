@@ -1,0 +1,6 @@
+# Ingestion-only dependencies (run once, locally; not installed in the image).
+-r requirements.txt
+
+# PDF parsing: exposes per-span font, size and position, needed to recover
+# the heading hierarchy from typography.
+pymupdf==2.2
