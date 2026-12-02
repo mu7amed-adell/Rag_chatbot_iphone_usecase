@@ -25,11 +25,8 @@ class DenseRetriever(BaseRetriever):
         return docs
 
 
-def get_vector_store(settings: AppSettings) -> QdrantVectorStore:
+def get_retriever(settings: AppSettings) -> DenseRetriever:
     """Connect to the collection; fails at startup if it is missing or its dimension differs."""
     client = get_qdrant_client(settings, timeout=30)
-    return QdrantVectorStore(client=client, collection_name=settings.qdrant_collection, embedding=get_embeddings(settings))
-
-
-def get_retriever(settings: AppSettings) -> DenseRetriever:
-    return DenseRetriever(store=get_vector_store(settings), k=settings.retrieval_k)
+    store = QdrantVectorStore(client=client, collection_name=settings.qdrant_collection, embedding=get_embeddings(settings))
+    return DenseRetriever(store=store, k=settings.retrieval_k)

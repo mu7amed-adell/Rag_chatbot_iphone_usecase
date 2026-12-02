@@ -2,3 +2,5 @@
 -r ../requirements.txt
 pytest==9.2.0
 pre-commit==4.7.0
+# Only used by dev/scripts/token_report.py, to show how far off OpenAI's tokenizer is.
+tiktoken==0.14.0

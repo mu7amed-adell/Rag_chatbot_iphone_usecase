@@ -23,8 +23,6 @@ class _SharedSettings(BaseSettings):
 
     # Must match between ingestion and retrieval: vectors are only comparable within one embedding space.
     embedding_model: str = "BAAI/bge-base-en-v1.5"
-    # Input limit of the embedding model; longer text would be silently truncated.
-    embedding_max_tokens: int = Field(default=512, ge=1)
     # bge v1.5 retrieves better when short queries carry this instruction (documents do not).
     query_prefix: str = "Represent this sentence for searching relevant passages:"
     rerank_model: str = "BAAI/bge-reranker-base"
@@ -85,6 +83,8 @@ class IngestionSettings(_SharedSettings):
     qdrant_api_key: SecretStr | None = None
 
     hf_cache_dir: Path = Path(".cache/huggingface")
+    # Input limit of the embedding model; longer chunks would be silently truncated.
+    embedding_max_tokens: int = Field(default=512, ge=1)
     pdf_path: Path = Path("data/iphone_user_guide.pdf")
     embed_batch_size: int = Field(default=64, ge=1, le=512)
 

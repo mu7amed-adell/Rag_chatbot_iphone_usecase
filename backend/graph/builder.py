@@ -61,15 +61,14 @@ def get_llm(settings: AppSettings) -> ChatOpenAI:
     )
 
 
-def enable_tracing(settings: AppSettings) -> bool:
+def enable_tracing(settings: AppSettings) -> None:
     """Expose the LangSmith settings to LangChain, which reads them only from the environment."""
     if not settings.langsmith_tracing:
-        return False
+        return
     os.environ["LANGSMITH_TRACING"] = "true"
     os.environ["LANGSMITH_API_KEY"] = settings.langsmith_api_key.get_secret_value()
     os.environ["LANGSMITH_PROJECT"] = settings.langsmith_project
     os.environ["LANGSMITH_ENDPOINT"] = str(settings.langsmith_endpoint).rstrip("/")
-    return True
 
 
 # --- routing ---------------------------------------------------------------------------

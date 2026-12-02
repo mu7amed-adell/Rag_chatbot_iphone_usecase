@@ -78,7 +78,6 @@ class ContextAnalysis(BaseModel):
         description="Words copied exactly from the earlier conversation that the message refers to, or 'nothing'.",
     )
     relevance: Relevance = Field(description="Exactly one of: greeting, out_of_scope, referential, independent.")
-    confidence: float = Field(ge=0.0, le=1.0, description="How sure you are, from 0 to 1.")
     standalone_question: str = Field(
         description="The clean, self-contained question to search the guide with (unchanged for greeting / out_of_scope)."
     )

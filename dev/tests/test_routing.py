@@ -10,7 +10,7 @@ HISTORY = [HumanMessage("How do I turn on VoiceOver?"), AIMessage("Go to Setting
 
 
 def analysis(relevance: str, refers_to: str = "nothing") -> ContextAnalysis:
-    return ContextAnalysis(reasoning="", refers_to=refers_to, relevance=relevance, confidence=1.0,
+    return ContextAnalysis(reasoning="", refers_to=refers_to, relevance=relevance,
                            standalone_question="q")
 
 

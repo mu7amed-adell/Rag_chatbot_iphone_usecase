@@ -9,6 +9,3 @@ pymupdf==2.2
 # (Hugging Face `tokenizers`), downloaded into the project cache with `huggingface_hub`.
 tokenizers==0.23.3
 huggingface_hub==1.33.0
-
-# Only used by the tokenizer report, to show how far off OpenAI's tokenizer is.
-tiktoken==0.14.0

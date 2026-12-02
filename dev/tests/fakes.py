@@ -33,13 +33,13 @@ class FakeLLM(BaseChatModel):
 
     def with_structured_output(self, schema, **kwargs):
         if schema is GuardrailVerdict:
-            return RunnableLambda(lambda _: GuardrailVerdict(reasoning="", violation_type="none", status="safe"))
+            return RunnableLambda(lambda _: GuardrailVerdict(reasoning="", violation_type="none"))
         if schema is ContextAnalysis:
             def analyze(prompt):
                 question = prompt.to_messages()[-1].content
                 relevance = self.relevances.get(question, "independent")
                 rewrite = self.rewrites.pop(0) if relevance == "referential" and self.rewrites else question
-                return ContextAnalysis(reasoning="", relevance=relevance, confidence=1.0, standalone_question=rewrite)
+                return ContextAnalysis(reasoning="", relevance=relevance, standalone_question=rewrite)
 
             return RunnableLambda(analyze)
         return RunnableLambda(lambda _: (_ for _ in ()).throw(AssertionError("answer step must not run")))

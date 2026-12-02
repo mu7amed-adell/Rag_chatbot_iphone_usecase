@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Callable, Literal
+from typing import Callable
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.prompts import ChatPromptTemplate
@@ -35,7 +35,7 @@ GUARDRAIL_PROMPT = ChatPromptTemplate.from_messages(
             "Safe: any iPhone question, greetings, thanks, off-topic or odd but harmless messages (another step "
             "handles scope), and ordinary words like 'reset', 'new' or 'ignore' used about the phone "
             "('how do I reset my iPhone?', 'ignore a call'). When unsure, it is safe.\n"
-            "Write the reasoning first, then the verdict.",
+            "Write the reasoning first, then violation_type ('none' if the message is safe).",
         ),
         ("human", "{question}"),
     ]
@@ -46,8 +46,9 @@ class GuardrailVerdict(BaseModel):
     """Structured LLM output; reasoning is generated before the verdict."""
 
     reasoning: str = Field(description="One or two sentences on whether the message breaks a rule, and which.")
-    violation_type: ViolationType = Field(description="The rule broken, or 'none'.")
-    status: Literal["safe", "blocked"] = Field(description="'blocked' only if a rule is clearly broken.")
+    violation_type: ViolationType = Field(
+        description="The rule the message clearly breaks, or 'none' if it is safe (when unsure, 'none')."
+    )
 
 
 _INJECTION = [
@@ -94,8 +95,7 @@ def make_guardrail_node(llm: BaseChatModel) -> Callable[[GraphState], GraphState
         violation = heuristic_check(question)
         if violation == "none":
             try:
-                verdict = checker.invoke({"question": question})
-                violation = verdict.violation_type if verdict.status == "blocked" else "none"
+                violation = checker.invoke({"question": question}).violation_type
             except Exception as exc:  # fail open: an LLM outage must not block every user
                 log.warning("guardrail LLM check failed, allowing the message: %s", exc)
         # First node of the turn: also clear what the previous turn left in the saved state.
