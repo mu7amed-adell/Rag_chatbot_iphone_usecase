@@ -57,7 +57,7 @@ class AppSettings(_SharedSettings):
     rerank_top_n: int = Field(default=5, ge=1, le=20)
     # Low on purpose: it only filters out the irrelevant (off-topic text scores ~0.003); the verified quotes
     # decide whether to answer. At 0.3 it refused answerable questions worded unlike the guide (0.08).
-    rerank_min_score: float = Field(default=0.05, ge=0.0, le=1.0)
+    rerank_min_score: float = Field(default=0.3, ge=0.0, le=1.0)
 
     # Optional LangSmith tracing; off by default so the app runs without a LangSmith account.
     langsmith_tracing: bool = False

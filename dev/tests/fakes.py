@@ -10,13 +10,14 @@ from langchain_core.runnables import RunnableLambda
 from pydantic import Field
 
 from backend.graph.builder import build_graph, get_checkpointer
-from backend.graph.state import QueryAnalysis
+from backend.graph.nodes.context_analyzer import ContextAnalysis
+from backend.graph.nodes.guardrail import GuardrailVerdict
 
 
 class FakeLLM(BaseChatModel):
-    """Classifies from `query_types`, rewrites from `rewrites`, replies with "[<situation> reply]", never answers."""
+    """Passes the guardrail, labels from `relevances`, rewrites from `rewrites`, replies "[<situation> reply]"."""
 
-    query_types: dict[str, str] = Field(default_factory=dict)
+    relevances: dict[str, str] = Field(default_factory=dict)
     rewrites: list[str] = Field(default_factory=list)
 
     @property
@@ -25,21 +26,22 @@ class FakeLLM(BaseChatModel):
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs) -> ChatResult:
         system = str(messages[0].content)
-        if system.startswith("Rewrite"):
-            text = self.rewrites.pop(0)
-        elif "Situation: " in system:
-            text = f"[{system.split('Situation: ')[1].split('.')[0]} reply]"
-        else:
+        if "Situation: " not in system:
             raise AssertionError("unexpected LLM call")
+        text = f"[{system.split('Situation: ')[1].split('.')[0]} reply]"
         return ChatResult(generations=[ChatGeneration(message=AIMessage(text))])
 
     def with_structured_output(self, schema, **kwargs):
-        if schema is QueryAnalysis:
-            def classify(prompt):
+        if schema is GuardrailVerdict:
+            return RunnableLambda(lambda _: GuardrailVerdict(reasoning="", violation_type="none", status="safe"))
+        if schema is ContextAnalysis:
+            def analyze(prompt):
                 question = prompt.to_messages()[-1].content
-                return QueryAnalysis(query_type=self.query_types.get(question, "independent"))
+                relevance = self.relevances.get(question, "independent")
+                rewrite = self.rewrites.pop(0) if relevance == "referential" and self.rewrites else question
+                return ContextAnalysis(reasoning="", relevance=relevance, confidence=1.0, standalone_question=rewrite)
 
-            return RunnableLambda(classify)
+            return RunnableLambda(analyze)
         return RunnableLambda(lambda _: (_ for _ in ()).throw(AssertionError("answer step must not run")))
 
 
@@ -71,9 +73,9 @@ def low_score_doc() -> Document:
     )
 
 
-def make_graph(query_types: dict[str, str] | None = None, rewrites: list[str] | None = None, reranked=None):
+def make_graph(relevances: dict[str, str] | None = None, rewrites: list[str] | None = None, reranked=None):
     retriever = RecordingRetriever()
     settings = SimpleNamespace(rerank_min_score=0.3, history_messages=6)
-    llm = FakeLLM(rewrites=rewrites or [], query_types=query_types or {})
+    llm = FakeLLM(rewrites=rewrites or [], relevances=relevances or {})
     graph = build_graph(settings, retriever, StubReranker(reranked), llm, checkpointer=get_checkpointer())
     return graph, retriever

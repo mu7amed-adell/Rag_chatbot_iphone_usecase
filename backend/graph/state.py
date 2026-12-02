@@ -1,58 +1,17 @@
-"""Data shapes flowing through the graph: the state, the LLM's structured output and citations."""
+"""Shared graph state, citation sources and the conversation-history helper."""
 
 from __future__ import annotations
 
-import re
 from typing import Annotated, Literal, TypedDict
 
 from langchain_core.documents import Document
-from langchain_core.messages import AnyMessage
+from langchain_core.messages import AIMessage, AnyMessage
 from langgraph.graph.message import add_messages
-from pydantic import BaseModel, Field
 
-QueryType = Literal["greeting", "out_of_scope", "dependent", "independent"]
+Relevance = Literal["greeting", "out_of_scope", "referential", "independent"]
+ViolationType = Literal["none", "prompt_injection", "command_injection", "obfuscation", "dos"]
 
-
-class QueryAnalysis(BaseModel):
-    """Structured output of the query classifier. refers_to is generated first, like evidence before an answer."""
-
-    refers_to: str = Field(
-        default="nothing",
-        description="Words copied exactly from the earlier conversation that the latest message refers to "
-        "(e.g. the feature an 'it' stands for). Use 'nothing' if the message names its own subject "
-        "or there is no earlier conversation.",
-    )
-    query_type: QueryType = Field(description="Exactly one of: greeting, out_of_scope, dependent, independent.")
-
-    def resolved_type(self, history: list[AnyMessage]) -> QueryType:
-        """Questions are dependent if the model says so or its refers_to really appears in the history."""
-        if self.query_type not in ("dependent", "independent"):
-            return self.query_type
-        if not history:
-            return "independent"  # nothing earlier to depend on
-        ref = re.sub(r"^(the|a|an) ", "", self.refers_to.strip().strip(".").lower())
-        quoted = ref not in ("", "nothing", "none") and ref in " ".join(str(m.content).lower() for m in history)
-        return "dependent" if self.query_type == "dependent" or quoted else "independent"
-
-
-class Evidence(BaseModel):
-    source: int = Field(description="Number of the excerpt the quote is copied from.")
-    quote: str = Field(description="Sentence copied word for word from that excerpt.")
-
-
-class GroundedAnswer(BaseModel):
-    """Structured LLM output. Fields are generated in order: evidence first, then the answer built on it."""
-
-    evidence: list[Evidence] = Field(description="Exact quotes from the excerpts that answer the question.")
-    # Written before the answer, so a gap between the question and the quotes is noticed before saying "yes".
-    not_stated: str = Field(
-        description="What the question asks that the quotes do not state word for word (a different feature, "
-        "a missing detail), or an empty string if the quotes state all of it."
-    )
-    found: bool = Field(description="True only if the quotes answer the question.")
-    answer: str = Field(
-        description="A helpful reply in your own words, stating only facts the quotes support. Empty if found is false."
-    )
+SOURCES_MARKER = "\n\nSources:"
 
 
 class Source(TypedDict):
@@ -62,12 +21,31 @@ class Source(TypedDict):
     page_end: int
 
 
-class RAGState(TypedDict, total=False):
+class GraphState(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], add_messages]  # conversation, grows each turn
     question: str
-    query_type: QueryType
+    guardrail_status: Literal["safe", "blocked"]
+    violation_type: ViolationType
+    relevance: Relevance
     standalone_question: str
     documents: list[Document]
     answer: str
     sources: list[Source]
     found: bool
+
+
+def is_blocked(message: AnyMessage) -> bool:
+    return isinstance(message, AIMessage) and bool(message.additional_kwargs.get("blocked"))
+
+
+def recent_history(messages: list[AnyMessage], limit: int) -> list[AnyMessage]:
+    """Last `limit` messages without blocked turns, and without the sources block (noise for the LLM)."""
+    kept: list[AnyMessage] = []
+    for m in messages:
+        if is_blocked(m):
+            kept = kept[:-1]  # also drop the message that was blocked
+            continue
+        if isinstance(m, AIMessage) and SOURCES_MARKER in m.content:
+            m = AIMessage(m.content.split(SOURCES_MARKER)[0])
+        kept.append(m)
+    return kept[-limit:] if limit else []

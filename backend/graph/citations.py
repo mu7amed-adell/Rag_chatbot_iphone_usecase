@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
 
 from langchain_core.documents import Document
 
-from backend.graph.state import Evidence, Source
+from backend.graph.state import Source
+
+if TYPE_CHECKING:
+    from backend.graph.nodes.rag_answer import Evidence
 
 _TYPOGRAPHY = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "—": "-", "–": "-"})
 _MARKER = re.compile(r"(\s*)\[(\d+(?:\s*,\s*\d+)*)\]")  # the model's excerpt markers, e.g. [3] or [1, 4]

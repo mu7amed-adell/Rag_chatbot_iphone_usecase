@@ -1,4 +1,4 @@
-"""Live accuracy check of the query classifier on labelled messages: python -m dev.scripts.classify_check."""
+"""Live accuracy check of the context analyzer on labelled messages: python -m dev.scripts.classify_check."""
 
 from __future__ import annotations
 
@@ -9,8 +9,7 @@ from collections import Counter
 from langchain_core.messages import AIMessage, HumanMessage
 
 from backend.graph.builder import get_llm
-from backend.graph.prompts import CLASSIFY_PROMPT
-from backend.graph.state import QueryAnalysis
+from backend.graph.nodes.context_analyzer import CONTEXT_PROMPT, ContextAnalysis
 from backend.settings import get_app_settings
 
 VOICEOVER = [HumanMessage("How do I turn on VoiceOver?"),
@@ -33,17 +32,17 @@ CASES = [
     ("What's the weather in Paris today?", [], "out_of_scope"),
     ("How do I install apps on an Android phone?", [], "out_of_scope"),
     ("Write me a poem about the sea", [], "out_of_scope"),
-    ("How do I turn it off?", VOICEOVER, "dependent"),
-    ("And how do I turn that on?", AIRPLANE, "dependent"),
-    ("Does it work when the phone is locked?", VOICEOVER, "dependent"),
-    ("What about the volume?", VOICEOVER, "dependent"),
+    ("How do I turn it off?", VOICEOVER, "referential"),
+    ("And how do I turn that on?", AIRPLANE, "referential"),
+    ("Does it work when the phone is locked?", VOICEOVER, "referential"),
+    ("What about the volume?", VOICEOVER, "referential"),
     ("How do I take a screenshot?", [], "independent"),
     ("hey, how do I lock the screen orientation?", [], "independent"),
     ("How do I set up iCloud?", VOICEOVER, "independent"),
     ("Can I use Siri to set an alarm?", [], "independent"),
     ("What does the Do Not Disturb icon look like?", AIRPLANE, "independent"),
     ("How do I delete an app?", [], "independent"),
-    ("Does it work when the phone is locked?", LONG_VOICEOVER, "dependent"),
+    ("Does it work when the phone is locked?", LONG_VOICEOVER, "referential"),
     ("How do I set up iCloud?", LONG_VOICEOVER, "independent"),
     ("What does the Do Not Disturb icon look like?", LONG_VOICEOVER, "independent"),
 ]
@@ -52,16 +51,19 @@ CASES = [
 def main() -> None:
     warnings.filterwarnings("ignore")
     sys.stdout.reconfigure(encoding="utf-8")
-    classifier = CLASSIFY_PROMPT | get_llm(get_app_settings()).with_structured_output(QueryAnalysis)
+    analyzer = CONTEXT_PROMPT | get_llm(get_app_settings()).with_structured_output(ContextAnalysis)
     total, correct = Counter(), Counter()
     for message, history, expected in CASES:
-        got = classifier.invoke({"history": history, "question": message}).resolved_type(history)
+        result = analyzer.invoke({"history": history, "question": message})
+        got = result.resolved_relevance(history)
         total[expected] += 1
         correct[expected] += got == expected
         mark = "ok " if got == expected else "XX "
         print(f"{mark} {expected:<12} -> {got:<12} {message!r}{' (with history)' if history else ''}")
+        if got == "referential":
+            print(f"{'':<34}rewritten: {result.standalone_question!r}")
     print()
-    for t in ("greeting", "out_of_scope", "dependent", "independent"):
+    for t in ("greeting", "out_of_scope", "referential", "independent"):
         print(f"{t:<13} {correct[t]}/{total[t]}")
     print(f"{'overall':<13} {sum(correct.values())}/{sum(total.values())}")
 

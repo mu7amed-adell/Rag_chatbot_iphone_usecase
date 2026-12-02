@@ -8,7 +8,7 @@ from langchain_core.messages import HumanMessage
 
 from backend.graph.builder import get_graph, new_thread_id, thread_config
 from backend.graph.citations import source_label
-from backend.graph.state import RAGState
+from backend.graph.state import GraphState
 from backend.shared import quiet_http_logs
 
 quiet_http_logs()
@@ -35,7 +35,7 @@ def _passage(text: str, section_path: str) -> str:
     return body if head.strip() == section_path else text
 
 
-def _footnotes(state: RAGState) -> list[cl.CustomElement]:
+def _footnotes(state: GraphState) -> list[cl.CustomElement]:
     """The numbered sources under the answer, each expandable to the full passage it cites."""
     notes = []
     for s in state.get("sources", []):
@@ -61,34 +61,35 @@ async def on_message(message: cl.Message) -> None:
         {"messages": [HumanMessage(message.content)]}, config, stream_mode=["updates", "custom", "values"]
     )
 
-    # Phase 1: wait for the query type; greetings and out-of-scope messages get a fixed reply, no search.
-    query_type = None
+    # Phase 1: wait for the routing decision; blocked, greeting and out-of-scope messages skip the search.
+    relevance = None
     async for mode, chunk in events:
-        if mode == "updates" and "classify_query" in chunk:
-            query_type = chunk["classify_query"]["query_type"]
+        if mode != "updates":
+            continue
+        if chunk.get("guardrail", {}).get("guardrail_status") == "blocked":
+            break
+        if "context_analyzer" in chunk:
+            relevance = chunk["context_analyzer"]["relevance"]
             break
 
-    # Phase 2: for questions, show search progress while the question is rewritten, searched and re-ranked.
-    if query_type in ("dependent", "independent"):
+    # Phase 2: for questions, show the (rewritten) query and the re-ranked passages while they are searched.
+    if relevance in ("referential", "independent"):
         async with cl.Step(name="iPhone User Guide search", type="retrieval") as step:
             step.input = message.content
             async for mode, chunk in events:
-                if mode != "updates":
-                    continue
-                if "contextualize" in chunk:
-                    step.input = chunk["contextualize"]["standalone_question"]
-                if "rerank" in chunk:
+                if mode == "custom" and "search" in chunk:
+                    step.input = chunk["search"]["query"]
                     step.output = "\n".join(
                         f"{d.metadata['rerank_score']:.2f}  p. {d.metadata['page_start']}  {d.metadata['section_path']}"
-                        for d in chunk["rerank"]["documents"]
+                        for d in chunk["search"]["documents"]
                     )
                     break
 
     # Phase 3: stream the answer (only emitted once its evidence is verified), then attach the sources.
     reply = cl.Message(content="")
-    state: RAGState = {}
+    state: GraphState = {}
     async for mode, chunk in events:
-        if mode == "custom":
+        if mode == "custom" and "answer_delta" in chunk:
             await reply.stream_token(chunk["answer_delta"])
         elif mode == "values":
             state = chunk
