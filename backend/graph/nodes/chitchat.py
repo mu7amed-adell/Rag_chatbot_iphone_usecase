@@ -22,9 +22,12 @@ SITUATIONS = {
     # The search can miss what the guide does cover, so the reply must not claim the guide lacks it.
     "not_found": "The message is about the iPhone, but the search of the iPhone User Guide (iOS 7.1) did "
     "not find a passage that answers it. Say that you couldn't find this in the guide (never claim the guide "
-    "does not cover it, since the search can miss things), and suggest asking it differently, for example "
-    "as a 'how do I...' question, or about a related feature.",
+    "does not cover it, since the search can miss things). Never suggest asking about the very feature that "
+    "was not found.",
 }
+# Appended to not_found: the closest sections the search did find, or a generic hint when there are none.
+RELATED_TOPICS = "Suggest asking about one of these related topics the guide does cover: {topics}."
+NO_TOPICS = "Invite a question about another iPhone feature; do not propose a new wording of this question."
 
 CHITCHAT_PROMPT = ChatPromptTemplate.from_messages(
     [
@@ -51,10 +54,16 @@ def make_replier(llm: BaseChatModel) -> Runnable:
     return CHITCHAT_PROMPT | llm
 
 
-def stream_reply(replier: Runnable, situation: str, history: list[AnyMessage], question: str) -> str:
+def stream_reply(
+    replier: Runnable, situation: str, history: list[AnyMessage], question: str, topics: list[str] | None = None
+) -> str:
     """Generate a reply for `situation`, streamed to the UI like an answer."""
     write, text = get_stream_writer(), ""
-    inputs = {"situation_name": situation, "situation": SITUATIONS[situation], "history": history, "question": question}
+    text_situation = SITUATIONS[situation]
+    if situation == "not_found":
+        hint = RELATED_TOPICS.format(topics=", ".join(topics)) if topics else NO_TOPICS
+        text_situation = f"{text_situation} {hint}"
+    inputs = {"situation_name": situation, "situation": text_situation, "history": history, "question": question}
     for chunk in replier.stream(inputs):
         if chunk.content:
             write({"answer_delta": chunk.content})

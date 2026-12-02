@@ -17,20 +17,29 @@ from backend.graph.state import GraphState, recent_history
 from backend.retrieval.reranker import FastEmbedReranker
 from backend.retrieval.retriever import DenseRetriever
 
+RELATED_SCORE = 0.1  # a retrieved section this relevant is worth suggesting when no answer is found
+
 ANSWER_PROMPT = ChatPromptTemplate.from_messages(
     [
         (
             "system",
             "You are a helpful assistant for the iPhone User Guide (iOS 7.1). The numbered excerpts "
             "below are your ONLY source of facts. Work in two steps.\n"
-            "Step 1, evidence: copy, word for word, the sentences from the excerpts that you rely on, "
-            "each with its excerpt number. These quotes are checked and are never shown to the user. "
-            "Then fill not_stated: compare the question with the quotes and write what it asks that "
-            "they do not state.\n"
+            "Step 1, evidence: first read EVERY excerpt and look for sentences that contain the question's "
+            "key words or their forms (e.g. 'locked' -> lock, unlock, locked). Then copy, word for word, the "
+            "sentences you rely on, each with its excerpt number; prefer the sentences that answer the "
+            "question most directly over general descriptions. These quotes are checked and are never "
+            "shown to the user. Then fill not_stated: compare the exact thing asked with the quotes and "
+            "write what is not in them.\n"
             "Step 2, answer: write a helpful reply to the user's latest question, in your own words. "
             "If not_stated is not empty, the answer must say the guide does not state that part:\n"
             "- Answer the question actually asked, first: a yes/no question starts with yes or no; a "
-            "how-to question goes straight to the steps.\n"
+            "how-to question goes straight to the steps. Never start with 'Yes' when not_stated is "
+            "not empty: start by saying what the guide does not state.\n"
+            "- A partial answer is still an answer: if the excerpts cover part of the question or a closely "
+            "related alternative (e.g. Touch ID when asked about Face ID), set found=true, say what the "
+            "guide does not state, then give what it does state. Never describe the missing part itself, "
+            "not even in general terms ('you would typically...'): say only that the guide does not state it.\n"
             "- Explain, do not paste: rephrase the guide, combine facts from several excerpts, and leave "
             "out sentences that do not help with this question.\n"
             "- For a procedure, give clear steps (a short numbered list when there are several), keeping "
@@ -45,7 +54,8 @@ ANSWER_PROMPT = ChatPromptTemplate.from_messages(
             "(found=true). The same applies to any detail the excerpts do not give.\n"
             "- Some icons in the guide are images missing from the text (e.g. 'tap .'): call them 'the "
             "icon shown in the guide'; never guess what they look like.\n"
-            "- If the excerpts contain nothing relevant, set found=false and leave the answer empty.\n"
+            "- Set found=false only if no excerpt is about the question's subject at all; then leave the "
+            "answer empty.\n"
             "- After each sentence or step, put the number of the excerpt that supports it in square "
             "brackets, e.g. 'Press the Home button. [2]'. Do not mention excerpts or sources in any "
             "other way.\n"
@@ -66,15 +76,25 @@ class Evidence(BaseModel):
 class GroundedAnswer(BaseModel):
     """Structured LLM output. Fields are generated in order: evidence first, then the answer built on it."""
 
-    evidence: list[Evidence] = Field(description="Exact quotes from the excerpts that answer the question.")
+    # The model follows these descriptions more closely than the prompt's rules, so the key rules live here too.
+    evidence: list[Evidence] = Field(
+        description="Exact quotes from the excerpts that answer the question, or as much of it as the excerpts "
+        "cover; search every excerpt for the question's key words first."
+    )
     # Written before the answer, so a gap between the question and the quotes is noticed before saying "yes".
     not_stated: str = Field(
-        description="What the question asks that the quotes do not state word for word (a different feature, "
-        "a missing detail), or an empty string if the quotes state all of it."
+        description="If the exact thing asked (the feature, action or detail) is not in the quotes, say what is "
+        "missing here, even if a similar thing is (e.g. 'setting an alarm with Siri; the quotes only show a "
+        "timer'). Empty string only if the quotes state all of it."
     )
-    found: bool = Field(description="True only if the quotes answer the question.")
+    found: bool = Field(
+        description="True if any quote is relevant to the question, even partially or as the closest related "
+        "feature. False only if no excerpt is about the question's subject."
+    )
     answer: str = Field(
-        description="A helpful reply in your own words, stating only facts the quotes support. Empty if found is false."
+        description="A helpful reply in your own words, stating only facts the quotes support. If not_stated is "
+        "not empty, start by saying what the guide does not state (never with 'Yes') and never describe that "
+        "missing part from your own knowledge. Empty if found is false."
     )
 
 
@@ -103,7 +123,9 @@ def make_rag_answer_node(
     replier = make_replier(llm)
 
     def not_found(state: GraphState, history: list, docs: list[Document]) -> GraphState:
-        reply = stream_reply(replier, "not_found", history, state["standalone_question"])
+        # Real section titles to suggest; passages that scored near zero are unrelated and not suggested.
+        topics = list(dict.fromkeys(d.metadata["section"] for d in docs if d.metadata["rerank_score"] >= RELATED_SCORE))
+        reply = stream_reply(replier, "not_found", history, state["standalone_question"], topics[:3])
         return {"documents": docs, "found": False, "answer": reply, "sources": [], "messages": [AIMessage(reply)]}
 
     def rag_answer(state: GraphState) -> GraphState:

@@ -26,7 +26,7 @@ class GraphState(TypedDict, total=False):
     question: str
     guardrail_status: Literal["safe", "blocked"]
     violation_type: ViolationType
-    relevance: Relevance
+    relevance: Relevance | None  # None when the guardrail blocked the message
     standalone_question: str
     documents: list[Document]
     answer: str

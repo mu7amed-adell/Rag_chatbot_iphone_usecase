@@ -103,6 +103,7 @@ def make_guardrail_node(llm: BaseChatModel) -> Callable[[GraphState], GraphState
             "question": question,
             "guardrail_status": "blocked" if violation != "none" else "safe",
             "violation_type": violation,
+            "relevance": None,
             "standalone_question": question,
             "documents": [],
             "sources": [],
