@@ -51,9 +51,9 @@ def test_follow_up_is_rewritten_using_the_same_session():
 
 
 def test_sessions_do_not_share_history():
-    graph, _ = make_graph(relevances=FOLLOW_UP, rewrites=["How do I turn off VoiceOver?"])
+    graph, _ = make_graph(relevances=FOLLOW_UP)
     ask("How do I turn on VoiceOver?", thread_id="a", graph=graph)
     fresh = ask("How do I turn it off?", thread_id="b", graph=graph)
-    assert fresh["standalone_question"] == "How do I turn it off?"  # no history, no rewrite
+    assert fresh["relevance"] == "independent"  # session b has no history to refer to
     assert len(graph.get_state(thread_config("a")).values["messages"]) == 2
     assert len(graph.get_state(thread_config("b")).values["messages"]) == 2

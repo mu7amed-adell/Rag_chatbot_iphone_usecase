@@ -39,10 +39,16 @@ CONTEXT_PROMPT = ChatPromptTemplate.from_messages(
             "topic: choose referential unless the message names what it means.\n"
             "- refers_to: the words, copied exactly from the earlier conversation, that the message points to; "
             "'nothing' if it names its own subject or there is no earlier conversation.\n"
-            "- standalone_question: for referential, rewrite the message so it is understood without the "
-            "conversation: replace pronouns with the feature from the history, and for a comparison name both "
-            "features. Whenever refers_to is not 'nothing', resolve that reference in the rewrite. Otherwise "
-            "copy the message unchanged. Never answer it and never add facts.\n\n"
+            "- standalone_question: for every referential or independent message, write the clean question "
+            "that will be searched in the guide. It must be understood without the conversation and read like "
+            "a question the guide answers:\n"
+            "   - drop greetings, reactions and filler ('ahaa, that is amazing!!', 'thanks, and');\n"
+            "   - replace pronouns with the feature from the history; for a comparison, name both features;\n"
+            "   - turn vague requests ('tell me more about X', 'X?', 'what about X') into a concrete question "
+            "about what the user can do with X and how to use it;\n"
+            "   - keep the user's intent and any specific detail they gave; a clear question stays as it is;\n"
+            "   - never answer it and never add facts.\n"
+            "  For greeting and out_of_scope, copy the message unchanged.\n\n"
             "Examples:\n"
             "- History: VoiceOver. 'How do I turn it off?' -> referential, refers_to 'VoiceOver', "
             "'How do I turn off VoiceOver?'\n"
@@ -50,8 +56,10 @@ CONTEXT_PROMPT = ChatPromptTemplate.from_messages(
             "'How is airplane mode different from Do Not Disturb?'\n"
             "- History: Control Center. 'swipe from where?' -> referential, "
             "'Where do I swipe from to open Control Center?'\n"
-            "- History: VoiceOver. 'How do I set up iCloud?' -> independent, unchanged.\n"
-            "- No history. 'How do I take a screenshot?' -> independent, unchanged.\n"
+            "- History: Siri timer. 'ahaa, that is amazing!! tell me more about compass' -> independent, "
+            "'What can I do with the Compass app and how do I use it?'\n"
+            "- No history. 'hey, how do I take a screenshot?' -> independent, 'How do I take a screenshot?'\n"
+            "- History: VoiceOver. 'How do I set up iCloud?' -> independent, 'How do I set up iCloud?'\n"
             "- 'hello' / 'thanks, that helped' -> greeting.\n"
             "- 'How do I make a pizza?' / 'How do I install apps on an Android phone?' -> out_of_scope.",
         ),
@@ -72,7 +80,7 @@ class ContextAnalysis(BaseModel):
     relevance: Relevance = Field(description="Exactly one of: greeting, out_of_scope, referential, independent.")
     confidence: float = Field(ge=0.0, le=1.0, description="How sure you are, from 0 to 1.")
     standalone_question: str = Field(
-        description="The message rewritten to stand alone if it refers to the conversation; otherwise unchanged."
+        description="The clean, self-contained question to search the guide with (unchanged for greeting / out_of_scope)."
     )
 
     def resolved_relevance(self, history: list[AnyMessage]) -> Relevance:
@@ -98,8 +106,8 @@ def make_context_analyzer_node(llm: BaseChatModel, history_messages: int) -> Cal
             log.warning("context analysis failed, treating the message as independent: %s", exc)
             return {"relevance": "independent", "standalone_question": question}
         relevance = analysis.resolved_relevance(history)
-        # The rewrite is used only for follow-ups, so a bad rewrite cannot change an independent search.
-        rewritten = analysis.standalone_question.strip() if relevance == "referential" else ""
+        # Every question is searched in its clean form: the re-ranker scores chit-chat and vague wording very low.
+        rewritten = analysis.standalone_question.strip() if relevance in ("referential", "independent") else ""
         return {"relevance": relevance, "standalone_question": rewritten or question}
 
     return context_analyzer

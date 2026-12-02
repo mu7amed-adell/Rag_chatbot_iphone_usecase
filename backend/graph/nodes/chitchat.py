@@ -19,9 +19,11 @@ SITUATIONS = {
     "Guide (iOS 7.1) with page references, and invite a question.",
     "out_of_scope": "The message is not about the iPhone. Say politely that you can only help with the "
     "iPhone User Guide (iOS 7.1), and invite a question about using an iPhone.",
-    "not_found": "The message is about the iPhone, but the iPhone User Guide (iOS 7.1) was searched and "
-    "does not cover it. Say that the guide does not cover this, and suggest rephrasing or asking about "
-    "a related feature.",
+    # The search can miss what the guide does cover, so the reply must not claim the guide lacks it.
+    "not_found": "The message is about the iPhone, but the search of the iPhone User Guide (iOS 7.1) did "
+    "not find a passage that answers it. Say that you couldn't find this in the guide (never claim the guide "
+    "does not cover it, since the search can miss things), and suggest asking it differently, for example "
+    "as a 'how do I...' question, or about a related feature.",
 }
 
 CHITCHAT_PROMPT = ChatPromptTemplate.from_messages(

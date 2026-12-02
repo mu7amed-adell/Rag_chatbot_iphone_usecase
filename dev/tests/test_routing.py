@@ -67,8 +67,7 @@ def test_referential_question_is_rewritten_before_search():
 
 
 def test_referential_without_history_is_treated_as_independent():
-    graph, retriever = make_graph(relevances={"How do I turn it off?": "referential"},
-                                  rewrites=["How do I turn off VoiceOver?"])
+    graph, retriever = make_graph(relevances={"How do I turn it off?": "referential"})
     state = ask("How do I turn it off?", thread_id="t", graph=graph)
     assert state["relevance"] == "independent"
     assert retriever.queries == ["How do I turn it off?"]
