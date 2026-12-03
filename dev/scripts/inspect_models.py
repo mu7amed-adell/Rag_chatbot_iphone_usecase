@@ -4,9 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import warnings
 from pathlib import Path
+
+# Use the cached tokenizers without asking Hugging Face for updates (and without its
+# unauthenticated-request warning). Must be set before huggingface_hub is imported, which reads
+# it once at import time. Run once with HF_HUB_OFFLINE=0 if the tokenizers are not cached yet.
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 import pymupdf
 

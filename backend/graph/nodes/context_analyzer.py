@@ -29,7 +29,7 @@ CONTEXT_PROMPT = ChatPromptTemplate.from_messages(
             "   - comparison: a new feature compared with the previous one;\n"
             "   - addition: 'what about the volume?' continuing the same topic.\n"
             "3. greeting: only social talk with nothing to look up: hello, thanks, goodbye, how are you, or "
-            "asking what the assistant can do.\n"
+            "asking what the assistant can do, or any asks that a user might make in a social context.\n"
             "4. out_of_scope: clearly unrelated to iPhones, iOS or Apple devices and their apps (cooking, "
             "sports, news, general knowledge, other companies' products).\n\n"
             "Rules:\n"
